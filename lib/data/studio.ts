@@ -11,7 +11,7 @@ export interface Track {
   note?: string
 }
 
-// Songs live in /public/music. The first one is what the record player starts with.
+// Songs live in /public/music. The first one is what the guitar starts with.
 export const tracks: Track[] = [
   { id: 'alive', title: 'Alive', artist: 'Never the Strangers', src: '/music/nts-alive.mp3' },
   { id: 'you', title: 'You', artist: 'Never the Strangers', src: '/music/nts-you.mp3' },
@@ -239,7 +239,7 @@ export const about = {
   lines: [
     'Software developer by day, AI tinkerer by night, AWS certified somewhere in between.',
     'I build serverless systems for work and strange little minds for fun: an agent with her own village, a GPU that draws, a pipeline that turns sermons into a podcast.',
-    'Before all that I played guitar in Never the Strangers. The record player still works.'
+    'Before all that I played guitar in Never the Strangers. The guitar in the corner still plays our songs.'
   ]
 }
 
@@ -260,6 +260,20 @@ export const door = {
     { label: 'GitHub', href: 'https://github.com/victafrancis' },
     { label: 'Credly (AWS)', href: 'https://www.credly.com/badges/29c94a6c-0c31-4fe7-be44-79af401bcaf8' },
     { label: 'Full specs (the lab page)', href: '/lab' }
+  ]
+}
+
+// the little framed photo on the wall
+export const photoWall = {
+  name: 'Little Bloom Photography',
+  img: '/images/projects/little-bloom-photography.png',
+  alt: 'The home page of the Little Bloom Photography website',
+  story:
+    'A website I designed and built for a photography studio: galleries, pricing, notes and a contact form that lands straight in the photographer\'s inbox. Fast on phones, easy for the owner to update, and set up so local searches find it.',
+  stack: ['React', 'Tailwind CSS', 'Vercel', 'Resend'],
+  links: [
+    { label: 'Visit the site', href: 'https://www.littlebloomphotography.com/' },
+    { label: 'GitHub', href: 'https://github.com/victafrancis/little-bloom-website' }
   ]
 }
 

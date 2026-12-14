@@ -12,6 +12,7 @@ import {
   CommandShortcut
 } from '@/components/ui/command'
 import { heroData } from '@/lib/data/hero'
+import { revealEmail } from '@/lib/email'
 
 const NAV = [
   { id: 'now', label: 'now running' },
@@ -125,10 +126,10 @@ export function TopBar() {
               onSelect={() =>
                 run(async () => {
                   try {
-                    await navigator.clipboard.writeText(heroData.contact.email)
+                    await navigator.clipboard.writeText(revealEmail())
                     flash('email copied to clipboard')
                   } catch {
-                    flash(heroData.contact.email)
+                    flash(revealEmail())
                   }
                 })
               }

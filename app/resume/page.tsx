@@ -6,14 +6,15 @@ import { PrintButton } from './PrintButton'
 
 export const metadata = {
   title: 'Résumé | Francis Victa',
-  description: 'Francis Victa: software developer, AWS certified, building AI agents and automation. Toronto area.'
+  description: 'Francis Victa: software developer, AWS certified, building AI agents and automation. Toronto area.',
+  alternates: { canonical: '/resume' }
 }
 
-// print: hidden via Tailwind print: variants
-const highlights = [
-  { big: '196x', small: 'faster: a key business job went from about 3 weeks to about 3 hours' },
-  { big: '1 → many', small: 'users: led the move from a local, single-user app to a central, multi-user one' },
-  { big: '24/7', small: 'an autonomous AI agent I built, running nonstop since Oct 2026' }
+// a short changelog of recent wins: plain lines, one number in bold where it matters
+const wins: { when: string; where: string; before?: string; bold?: string; after: string }[] = [
+  { when: '2026', where: 'Entegra', before: 'Made a key business process ', bold: '196x faster', after: ': about 3 weeks down to about 3 hours.' },
+  { when: '2026', where: 'Entegra', after: 'Led the move of our main app from a local, single-user database to a central SQL Server, online and multi-user.' },
+  { when: '2026', where: 'personal', after: 'Built and run Aggie, an AI agent that has worked nonstop on my own hardware since October.' }
 ]
 
 type Job = { role: string; org: string; where: string; when: string; points: string[]; tags?: string[] }
@@ -148,7 +149,7 @@ export default function ResumePage() {
           <ul className="flex flex-wrap gap-2 md:flex-col md:items-end md:gap-1">
             {links.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="font-mono text-sm text-black/70 underline decoration-black/20 underline-offset-4 hover:text-[#3f7d3a]">
+                <a href={l.href} rel="me" className="font-mono text-sm text-black/70 underline decoration-black/20 underline-offset-4 hover:text-[#3f7d3a]">
                   {l.label} ↗
                 </a>
               </li>
@@ -162,13 +163,22 @@ export default function ResumePage() {
           pipelines on AWS and on my own hardware.
         </p>
 
-        <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3 print:mt-4">
-          {highlights.map((h) => (
-            <div key={h.big} className="rounded-2xl bg-[#1b1d22] p-5 text-[#f4f1ea] print:rounded-lg print:p-3">
-              <p className="text-4xl font-semibold tracking-tight text-[#b8f35a] print:text-2xl">{h.big}</p>
-              <p className="mt-2 text-sm leading-snug text-white/70 print:text-xs">{h.small}</p>
-            </div>
-          ))}
+        <section className="mt-8 max-w-3xl print:mt-4">
+          <h2 className="section-h">Recent wins</h2>
+          <ul className="mt-4 space-y-2 print:mt-2 print:space-y-1">
+            {wins.map((w) => (
+              <li key={w.after} className="flex gap-3 text-base leading-relaxed text-black/80 print:text-sm">
+                <span className="w-32 flex-none whitespace-nowrap pt-0.5 font-mono text-xs text-black/45 print:w-28 print:text-[10px]">
+                  {w.when} · {w.where}
+                </span>
+                <span>
+                  {w.before}
+                  {w.bold && <strong className="font-semibold text-[#1b1d22]">{w.bold}</strong>}
+                  {w.after}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <div className="mt-12 grid grid-cols-1 gap-12 lg:grid-cols-[1fr_280px] print:mt-6 print:grid-cols-[1fr_200px] print:gap-6">
