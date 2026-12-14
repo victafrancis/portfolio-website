@@ -4,7 +4,8 @@ import { facts, longMonth } from '@/lib/data/shared'
 export const metadata = {
   title: 'Aggie: an AI agent that lives on her own | Francis Victa',
   description:
-    'Case study: how Aggie, a 24/7 autonomous AI agent with her own pixel room and village, is built, the design decisions behind her, and what broke along the way.'
+    'Case study: how Aggie, a 24/7 autonomous AI agent with her own pixel room and village, is built, the design decisions behind her, and what broke along the way.',
+  alternates: { canonical: '/lab/aggie' }
 }
 
 const numbers = [

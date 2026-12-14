@@ -9,6 +9,13 @@ import { OutsideData } from '@/components/lab/OutsideData'
 import { Contact } from '@/components/lab/Contact'
 import { ReducedMotion } from '@/components/lab/ReducedMotion'
 
+export const metadata = {
+  title: 'Francis Victa: experience, projects and skills | Lab',
+  description:
+    'Francis Victa, software developer at Entegra Solutions and AWS Certified Developer: work history, recent wins, AI agent projects, skills and how to get in touch.',
+  alternates: { canonical: '/lab' }
+}
+
 export default function LabSpecsPage() {
   return (
     <main className="relative min-h-screen text-paper">

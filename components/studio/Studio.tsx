@@ -2,24 +2,31 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { computeLayout, drawFrame, makePosterImage, stepNotes, type Env, type Layout, type Note } from './scene'
-import { tracks, jars, aggie, about, band, door, arcade } from '@/lib/data/studio'
+import { computeLayout, drawFrame, makePhotoImage, makePosterImage, stepNotes, type Env, type Layout, type Note } from './scene'
+import { tracks, jars, aggie, about, band, door, arcade, photoWall } from '@/lib/data/studio'
 import { heroData } from '@/lib/data/hero'
+import { quoteForDay } from '@/lib/data/quotes'
+import { revealEmail } from '@/lib/email'
 
 const RES = 2
 
-type PanelId = 'window' | 'poster' | 'record' | 'monitor' | 'guitar' | 'door' | 'arcade' | `jar:${number}`
+type PanelId = 'window' | 'poster' | 'monitor' | 'guitar' | 'door' | 'arcade' | 'calendar' | 'photo' | `jar:${number}`
 
 const LABELS: Record<string, string> = {
   window: 'window · the real Toronto sky',
+  curtains: 'curtains · open them',
+  curtainL: 'curtains · close them',
+  curtainR: 'curtains · close them',
   poster: 'poster · who lives here',
-  record: 'record player · my old band',
   monitor: 'monitor · Aggie is awake',
   lamp: 'lamp · click it',
-  radio: 'radio · dad jokes on demand',
-  guitar: 'guitar · Never the Strangers',
+  radio: 'dad jokes radio',
+  guitar: 'guitar · my old band',
   door: 'door · the boring version',
-  arcade: 'arcade · games I made'
+  arcade: 'arcade · games I made',
+  plant: 'monstera · water it',
+  calendar: 'calendar · quote of the day',
+  photo: 'photo · Little Bloom Photography'
 }
 
 const JOKES = [
@@ -34,16 +41,25 @@ function torontoNow() {
     hour: 'numeric',
     minute: '2-digit',
     month: 'numeric',
+    day: 'numeric',
+    year: 'numeric',
     hourCycle: 'h23'
   }).formatToParts(new Date())
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
-  return { hour: get('hour') + get('minute') / 60, month: get('month') - 1, h: get('hour'), m: get('minute') }
+  return { hour: get('hour') + get('minute') / 60, month: get('month') - 1, day: get('day'), year: get('year'), h: get('hour'), m: get('minute') }
 }
 
 function weatherKind(code: number): Env['weather'] {
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow'
   if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return 'rain'
   return 'clear'
+}
+
+// 1 to 366; Feb 29 has its own slot, so Dec 31 is always the last quote
+function dayOfYear(year: number, month: number, day: number) {
+  const n = Math.round((Date.UTC(year, month, day) - Date.UTC(year, 0, 1)) / 86400000) + 1
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  return !leap && month >= 2 ? n + 1 : n
 }
 
 const WEATHER_WORDS: Record<Env['weather'], string> = { clear: 'clear', snow: 'snowing', rain: 'raining' }
@@ -54,6 +70,11 @@ export function Studio() {
   const layoutRef = useRef<Layout | null>(null)
   const posterRef = useRef<{ key: string; cv: HTMLCanvasElement } | null>(null)
   const photoRef = useRef<HTMLImageElement | null>(null)
+  const bloomRef = useRef<HTMLImageElement | null>(null)
+  const bloomArtRef = useRef<{ key: string; cv: HTMLCanvasElement } | null>(null)
+  const [curtainOpen, setCurtainOpen] = useState(false)
+  const curtainRef = useRef(false)
+  const waterAtRef = useRef<number | null>(null)
   const notesRef = useRef<Note[]>([])
   const [layout, setLayout] = useState<Layout | null>(null)
 
@@ -186,6 +207,9 @@ export function Studio() {
     const img = new Image()
     img.src = heroData.profileImage.src
     img.onload = () => { photoRef.current = img }
+    const bloom = new Image()
+    bloom.src = '/images/little-bloom.jpg'
+    bloom.onload = () => { bloomRef.current = bloom }
   }, [])
 
   // ---- clock + weather ----
@@ -222,6 +246,7 @@ export function Studio() {
     const jarColors = jars.map((j) => j.color)
     let tz = torontoNow()
     let tzAt = 0
+    let curtain = 0
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -254,17 +279,28 @@ export function Studio() {
         for (let k = 0; k < 8; k++) bands[k] *= 0.9
       }
 
-      // poster image, made once per size
+      // poster and photo pictures, made once per size
       const pr = L.hot.poster
       const key = `${pr.w}x${pr.h}`
       if (photoRef.current && posterRef.current?.key !== key) {
         posterRef.current = { key, cv: makePosterImage(photoRef.current, (pr.w - 4) * RES, (pr.h - 9) * RES) }
       }
+      const ph = L.hot.photo
+      const pkey = `${ph.w}x${ph.h}`
+      if (bloomRef.current && bloomArtRef.current?.key !== pkey) {
+        bloomArtRef.current = { key: pkey, cv: makePhotoImage(bloomRef.current, (ph.w - 6) * RES, (ph.h - 6) * RES) }
+      }
+      const target = curtainRef.current ? 1 : 0
+      curtain = reduced ? target : curtain + Math.sign(target - curtain) * Math.min(Math.abs(target - curtain), dt / 0.7)
+      const waterAt = waterAtRef.current
+      let waterAge = waterAt === null ? -1 : (now - waterAt) / 1000
+      if (waterAge > 6) { waterAtRef.current = null; waterAge = -1 }
 
       const env: Env = {
         t,
         hour: tz.hour,
         month: tz.month,
+        day: tz.day,
         weather: weatherRef.current,
         lampOn: lampRef.current,
         playing: playingRef.current,
@@ -273,6 +309,8 @@ export function Studio() {
         hover: hoverRef.current,
         radioOn: radioRef.current,
         jarColors,
+        curtain,
+        waterAge,
         reduced
       }
       noteTimer -= dt
@@ -282,7 +320,7 @@ export function Studio() {
       stepNotes(notesRef.current, L, env, dt, spawn)
       c.setTransform(RES, 0, 0, RES, 0, 0)
       c.imageSmoothingEnabled = false
-      drawFrame(c, L, env, posterRef.current?.cv ?? null, notesRef.current)
+      drawFrame(c, L, env, { poster: posterRef.current?.cv ?? null, photo: bloomArtRef.current?.cv ?? null }, notesRef.current)
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
@@ -328,6 +366,19 @@ export function Studio() {
       void runRadio()
       return
     }
+    if (id === 'curtains' || id === 'curtainL' || id === 'curtainR') {
+      curtainRef.current = id === 'curtains'
+      setCurtainOpen(curtainRef.current)
+      setHov(null) // the button under the pointer is swapped for others, so its hover would stick
+      return
+    }
+    if (id === 'plant') {
+      setHov(null) // the label and outline would hide the watering can and the hearts
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      const w = waterAtRef.current
+      if (w === null || performance.now() - w > 3200) waterAtRef.current = performance.now()
+      return
+    }
     setPanel(id as PanelId)
   }
 
@@ -341,7 +392,8 @@ export function Studio() {
 
   const hotspots: { id: string; label: string; r: { x: number; y: number; w: number; h: number } }[] = []
   if (layout) {
-    for (const [id, r] of Object.entries(layout.hot)) hotspots.push({ id, label: LABELS[id], r })
+    const skip = curtainOpen ? ['curtains'] : ['window', 'curtainL', 'curtainR']
+    for (const [id, r] of Object.entries(layout.hot)) if (!skip.includes(id)) hotspots.push({ id, label: LABELS[id], r })
     layout.jars.forEach((r, i) => hotspots.push({ id: `jar:${i}`, label: `jar · ${jars[i].name}`, r }))
   }
   const s = layout?.scale ?? 1
@@ -376,7 +428,13 @@ export function Studio() {
         {/* labels: on hover, or all of them at the start / with the ? button */}
         {layout &&
           hotspots
-            .filter((h) => (showLabels ? !h.id.startsWith('jar:') || h.id === 'jar:0' : h.id === hover))
+            .filter((h) =>
+              showLabels
+                ? (!h.id.startsWith('jar:') || h.id === 'jar:0') &&
+                  h.id !== 'curtainR' &&
+                  !(layout.portrait && ['poster', 'photo', 'lamp', 'radio', 'curtainL', 'window'].includes(h.id))
+                : h.id === hover
+            )
             .map((h) => (
               <div
                 key={`l-${h.id}`}
@@ -400,7 +458,7 @@ export function Studio() {
                 bottom: (layout.H - layout.hot.radio.y) * s + 16
               }}
             >
-              <span className="font-pixel text-[10px] text-[#ffc46b]">radio fm 404</span>
+              <span className="font-pixel text-[10px] text-[#ffc46b]">dad jokes radio</span>
               <p className="mt-1">{joke === '…' ? 'tuning…' : joke.slice(0, jokeShown)}</p>
             </motion.div>
           )}
@@ -449,7 +507,7 @@ export function Studio() {
               <p className="mt-1 text-xs text-paper/70">tap anything that looks interesting.</p>
               <div className="mt-3 flex justify-center gap-2">
                 <button type="button" onClick={togglePlay} className="px-btn px-btn-lime">
-                  ▶ put a record on
+                  ▶ play my old band
                 </button>
                 <button type="button" onClick={() => setIntro(false)} className="px-btn">
                   look around
@@ -466,7 +524,7 @@ export function Studio() {
           <button type="button" onClick={togglePlay} className="px-btn px-btn-lime h-8 w-8 p-0" aria-label={playing ? 'Pause' : 'Play'}>
             {playing ? '❚❚' : '▶'}
           </button>
-          <button type="button" onClick={() => activate('record')} className="min-w-0 text-left" aria-label="Open the record crate">
+          <button type="button" onClick={() => activate('guitar')} className="min-w-0 text-left" aria-label="Open the song list">
             <p className="max-w-[44vw] truncate font-pixel text-xs text-paper sm:max-w-[220px]">{track.title}</p>
             <p className="max-w-[44vw] truncate font-mono text-[10px] text-paper/55 sm:max-w-[220px]">{track.artist}</p>
           </button>
@@ -783,7 +841,7 @@ function PanelBody({
   weather: { temp: number; kind: Env['weather'] } | null
 }) {
   const [copied, setCopied] = useState(false)
-  const email = heroData.contact.email
+  const [email, setEmail] = useState<string | null>(null)
 
   if (id.startsWith('jar:')) {
     const j = jars[Number(id.slice(4))]
@@ -872,14 +930,13 @@ function PanelBody({
           <Links items={[{ label: 'LinkedIn', href: door.links[0].href }, { label: 'GitHub', href: door.links[1].href }]} />
         </div>
       )
-    case 'record':
     case 'guitar': {
       const groups = (['Never the Strangers', 'Francis Victa'] as const).filter((g) => tracks.some((t) => t.artist === g))
       return (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-heat">{id === 'guitar' ? 'the band' : 'the crate'}</p>
-          <h2 className="mt-1 pr-8 font-pixel text-2xl">{id === 'guitar' ? band.name : 'Put a record on'}</h2>
-          {id === 'guitar' && <p className="mt-3 text-sm leading-relaxed text-paper/85">{band.story}</p>}
+          <p className="font-mono text-[10px] uppercase tracking-widest text-heat">the band</p>
+          <h2 className="mt-1 pr-8 font-pixel text-2xl">{band.name}</h2>
+          <p className="mt-3 text-sm leading-relaxed text-paper/85">{band.story}</p>
           {groups.map((g) => (
             <div key={g} className="mt-4">
               <p className="font-mono text-[10px] uppercase tracking-widest text-paper/45">{g === 'Francis Victa' ? 'solo demos' : g}</p>
@@ -921,6 +978,36 @@ function PanelBody({
           <p className="mt-3 text-sm leading-relaxed text-paper/60">Weather from Open-Meteo. The CN Tower is to scale, emotionally.</p>
         </div>
       )
+    case 'calendar': {
+      const n = torontoNow()
+      const q = quoteForDay(dayOfYear(n.year, n.month, n.day))
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
+      return (
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-[#ff8a7a]">quote of the day</p>
+          <h2 className="mt-1 pr-8 font-pixel text-2xl">{date}</h2>
+          <blockquote className="mt-4 border-l-4 border-[#d9453a] pl-3">
+            <p className="font-serif text-xl italic leading-snug text-paper">&ldquo;{q.text}&rdquo;</p>
+            <footer className="mt-2 font-mono text-xs text-paper/60">{q.by}</footer>
+          </blockquote>
+          <p className="mt-4 text-xs leading-relaxed text-paper/50">
+            A new one every day of the year: Stoics, old philosophers, scientists and writers. Come back tomorrow.
+          </p>
+        </div>
+      )
+    }
+    case 'photo':
+      return (
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-[#f4b6c2]">a website I built</p>
+          <h2 className="mt-1 pr-8 font-pixel text-2xl">{photoWall.name}</h2>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photoWall.img} alt={photoWall.alt} width={1904} height={1080} className="mt-3 w-full border-2 border-black/60" />
+          <p className="mt-3 text-sm leading-relaxed text-paper/85">{photoWall.story}</p>
+          <Tags items={photoWall.stack} />
+          <Links items={photoWall.links} />
+        </div>
+      )
     case 'door':
       return (
         <div>
@@ -929,23 +1016,32 @@ function PanelBody({
           <p className="mt-3 text-sm leading-relaxed text-paper/85">
             The job history and certifications are on my <a href="/resume" className="text-heat underline">résumé</a> and LinkedIn. Here&apos;s how to reach me.
           </p>
-          <div className="mt-4 flex items-center gap-2">
-            <a href={`mailto:${email}`} className="px-btn px-btn-lime truncate">
-              {email}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <a href={door.links[0].href} target="_blank" rel="noreferrer me" className="px-btn px-btn-lime">
+              message me on LinkedIn ↗
             </a>
+            {email ? (
+              <a href={`mailto:${email}`} className="px-btn truncate">
+                {email}
+              </a>
+            ) : (
+              <button type="button" className="px-btn" onClick={() => setEmail(revealEmail())}>
+                show email
+              </button>
+            )}
             <button
               type="button"
               className="px-btn"
               onClick={() => {
-                void navigator.clipboard.writeText(email)
+                void navigator.clipboard.writeText(revealEmail())
                 setCopied(true)
                 setTimeout(() => setCopied(false), 1600)
               }}
             >
-              {copied ? 'copied' : 'copy'}
+              {copied ? 'copied' : 'copy email'}
             </button>
           </div>
-          <Links items={door.links} />
+          <Links items={door.links.slice(1)} />
         </div>
       )
     default:

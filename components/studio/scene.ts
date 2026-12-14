@@ -8,22 +8,22 @@ export interface Layout {
   W: number
   H: number
   scale: number
+  ceilY: number
   floorY: number
   portrait: boolean
-  hot: Record<string, Rect> // clickable things
-  spkL: Rect
-  spkR: Rect
-  cab: Rect
-  tt: Rect
+  hot: Record<string, Rect> // clickable things (the window ones depend on the curtains)
+  win: Rect // window frame
   desk: Rect
   shelf: Rect
   jars: Rect[]
+  rug: Rect
 }
 
 export interface Env {
   t: number
   hour: number // Toronto, 0-24
   month: number // 0-11
+  day: number // 1-31
   weather: 'clear' | 'snow' | 'rain'
   lampOn: boolean
   playing: boolean
@@ -32,7 +32,14 @@ export interface Env {
   hover: string | null
   radioOn: boolean
   jarColors: string[]
+  curtain: number // 0 closed, 1 open
+  waterAge: number // seconds since the plant was watered, -1 when not
   reduced: boolean
+}
+
+export interface Art {
+  poster: HTMLCanvasElement | null
+  photo: HTMLCanvasElement | null
 }
 
 // ---------- sizing ----------
@@ -40,8 +47,8 @@ export interface Env {
 export function computeLayout(vw: number, vh: number): Layout {
   const portrait = vw / vh < 0.72
   let scale: number
-  if (portrait) scale = Math.max(2, Math.min(Math.round(vw / 132), Math.floor(vh / 250)))
-  else scale = Math.max(2, Math.min(Math.round(vh / 150), Math.floor(vw / 214)))
+  if (portrait) scale = Math.max(2, Math.min(Math.round(vw / 130), Math.floor(vh / 230)))
+  else scale = Math.max(2, Math.min(Math.round(vh / 150), Math.floor(vw / 240)))
   const W = Math.ceil(vw / scale)
   const H = Math.ceil(vh / scale)
   return portrait ? portraitLayout(W, H, scale) : landscapeLayout(W, H, scale)
@@ -54,77 +61,90 @@ const R = (x: number, y: number, w: number, h: number): Rect => ({
   h: Math.round(h)
 })
 
-function shelfJars(s: Rect): Rect[] {
-  const out: Rect[] = []
-  for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 3; i++) {
-      out.push(R(s.x + 6 + i * 15, s.y + 18 * (row + 1) - 12, 9, 12))
-    }
+const WALL_H = 92 // floor to ceiling: a door is 72, a desk 26
+const WIN_GROUP = 60 // window with its curtains, and the jar shelf above it
+
+// the window, its curtains, the jar shelf above, all hung from one left edge
+function windowGroup(gx: number, ceilY: number) {
+  const win = R(gx + 10, ceilY + 28, 40, 32)
+  const shelf = R(gx, win.y - 8, WIN_GROUP, 2)
+  const jars: Rect[] = []
+  for (let i = 0; i < 6; i++) jars.push(R(gx + 1 + i * 10, shelf.y - 12, 8, 12))
+  const hot = {
+    window: R(win.x, win.y, win.w, win.h),
+    curtains: R(win.x - 10, win.y - 4, win.w + 20, win.h + 10),
+    curtainL: R(win.x - 10, win.y - 3, 7, win.h + 9),
+    curtainR: R(win.x + win.w + 3, win.y - 3, 7, win.h + 9)
   }
-  return out
+  return { win, shelf, jars, hot }
+}
+
+function deskGroup(x: number, floorY: number, w = 78, monW = 36) {
+  const desk = R(x, floorY - 18, w, 26)
+  const monitor = R(desk.x + Math.round((w - monW) / 2), desk.y - 30, monW, 30)
+  const lamp = R(desk.x + 2, desk.y - 24, 14, 24)
+  const radio = R(desk.x + desk.w - 19, desk.y - 11, 17, 11)
+  return { desk, monitor, lamp, radio }
 }
 
 function landscapeLayout(W: number, H: number, scale: number): Layout {
-  const floorY = H - Math.max(30, Math.round(H * 0.21))
-  const top = Math.max(14, floorY - 106)
-  const guitar = R(6, floorY - 44, 16, 52)
-  const spkL = R(26, floorY - 18, 12, 24)
-  const cab = R(40, floorY - 14, 44, 20)
-  const spkR = R(86, floorY - 18, 12, 24)
-  const tt = R(44, cab.y - 7, 36, 7)
-  const poster = R(40, top + 2, 30, 40)
-  const door = R(W - 28, floorY - 62, 22, 62)
-  const shelf = R(W - 86, top + 10, 52, 38)
-  const winRoom = shelf.x - 80
-  const ww = Math.min(64, winRoom - 10)
-  const win = R(78 + (winRoom - ww) / 2, top, ww, 46)
-  const deskW = 78
-  const arcade = R(103, floorY - 34, 18, 42)
-  const roomy = door.x - 4 - (arcade.x + arcade.w + 3) >= deskW + 4
-  const deskCx = roomy ? (arcade.x + arcade.w + 3 + door.x - 4) / 2 : door.x - 4 - deskW / 2
-  const deskY = floorY - 18
-  const desk = R(deskCx - deskW / 2, deskY, deskW, 26)
-  const monitor = R(desk.x + 19, deskY - 30, 36, 30)
-  const lamp = R(desk.x + 2, deskY - 24, 14, 24)
-  const radio = R(desk.x + desk.w - 20, deskY - 11, 17, 11)
-  const record = R(spkL.x, tt.y, spkR.x + spkR.w - spkL.x, spkL.y + spkL.h - tt.y)
+  const ceilY = Math.max(14, Math.min(32, Math.round(H * 0.17)))
+  const floorY = Math.min(H - 26, ceilY + WALL_H)
+  // left to right: door, guitar, window, desk, arcade; spare width goes into the gaps
+  const sum = 30 + 18 + WIN_GROUP + 78 + 18
+  const gap = Math.max(3, (W - sum) / 6)
+  let x = gap
+  const door = R(x, floorY - 72, 30, 72)
+  x += 30 + gap
+  const guitar = R(x, floorY - 40, 18, 48)
+  const photo = R(x - 1, ceilY + 26, 20, 16)
+  x += 18 + gap
+  const wg = windowGroup(x, ceilY)
+  const plant = R(x + WIN_GROUP / 2 - 17, floorY + 8 - 42, 34, 42)
+  x += WIN_GROUP + gap
+  const dg = deskGroup(x, floorY)
+  const poster = R(dg.monitor.x + 5, ceilY + 7, 26, 33)
+  const calendar = R(poster.x + poster.w + 6, ceilY + 12, 17, 20)
+  x += 78 + gap
+  const arcade = R(x, floorY - 34, 18, 42)
+  const rug = R(wg.shelf.x - 6, floorY + 11, dg.desk.x + dg.desk.w - wg.shelf.x + 12, 9)
   return {
-    W, H, scale, floorY, portrait: false,
-    hot: { window: win, poster, record, monitor, lamp, radio, guitar, door, arcade },
-    spkL, spkR, cab, tt, desk, shelf, jars: shelfJars(shelf)
+    W, H, scale, ceilY, floorY, portrait: false,
+    hot: { ...wg.hot, poster, monitor: dg.monitor, lamp: dg.lamp, radio: dg.radio, guitar, door, arcade, plant, calendar, photo },
+    win: wg.win, desk: dg.desk, shelf: wg.shelf, jars: wg.jars, rug
   }
 }
 
 function portraitLayout(W: number, H: number, scale: number): Layout {
-  // keep the bottom ~72 css px free for the music bar
+  // keep the bottom ~72 css px free for the music bar, the top ~58 for the title
   const reserve = Math.ceil(72 / scale)
-  const floorY = H - Math.max(52 + reserve, Math.round(H * 0.24))
   const topOff = Math.max(14, Math.ceil(58 / scale))
-  const poster = R(6, topOff + 3, 28, 38)
-  const ww = Math.min(60, W - 38 - 8)
-  const win = R(38 + (W - 46 - ww) / 2, topOff, ww, 44)
-  const deskY = floorY - 18
-  const deskW = Math.min(84, W - 40)
-  const desk = R(Math.max(34, Math.round((W - deskW) / 2 + 8)), deskY, deskW, 26)
-  const monitor = R(desk.x + Math.round((desk.w - 36) / 2), deskY - 30, 36, 30)
-  const lamp = R(desk.x + 1, deskY - 24, 14, 24)
-  const radio = R(desk.x + desk.w - 17, deskY - 11, 17, 11)
-  const shelfTop = Math.round((win.y + win.h + 4 + monitor.y) / 2 - 19)
-  const shelf = R((W - 52) / 2, Math.max(win.y + win.h + 12, shelfTop), 52, 38)
-  const door = R(6, floorY - 62, 22, 62)
-  const cx = Math.round(W / 2) - 6
-  const baseY = H - reserve
-  const cab = R(cx - 22, baseY - 20, 44, 20)
-  const spkL = R(cab.x - 14, baseY - 24, 12, 24)
-  const spkR = R(cab.x + cab.w + 2, baseY - 24, 12, 24)
-  const tt = R(cab.x + 4, cab.y - 7, 36, 7)
-  const guitar = R(W - 20, baseY - 50, 16, 52)
-  const record = R(spkL.x, tt.y, spkR.x + spkR.w - spkL.x, spkL.y + spkL.h - tt.y)
-  const arcade = R(Math.max(2, spkL.x - 21), baseY - 42, 18, 42)
+  const baseY = H - reserve // where the things in front stand
+  const wall = 112 // a bit taller than on PC: the desk sits under the window here
+  const need = 6 + wall + 8 + 14 + 48
+  const extra = Math.max(0, baseY - topOff - need)
+  const ceilY = topOff + 6 + Math.round(extra * 0.5)
+  const floorY = ceilY + wall
+  const gx = Math.round(W / 2 - WIN_GROUP / 2)
+  const wg = windowGroup(gx, ceilY)
+  // left: the calendar over the door; right: a smaller poster above the photo
+  const door = R(5, floorY - 72, 30, 72)
+  const calendar = R(door.x + 6, door.y - 26, 17, 20)
+  const poster = R(W - 25, ceilY + 7, 20, 26)
+  const photo = R(W - 25, ceilY + 40, 20, 16)
+  // a smaller desk beside the door, the monstera standing at its end
+  const deskW = Math.min(72, W - 66)
+  const dg = deskGroup(door.x + door.w + 3, floorY, deskW, 30)
+  const plant = R(Math.min(dg.desk.x + dg.desk.w - 4, W - 34), floorY + 8 - 42, 34, 42)
+  // the guitar and the arcade stand on a rug out on the floor, well clear of the music bar
+  const front = Math.min(baseY - 10, floorY + 8 + 66)
+  const guitar = R(16, front - 48, 18, 48)
+  const arcade = R(W - 34, front - 42, 18, 42)
+  const rug = R(guitar.x - 8, front - 9, arcade.x + arcade.w - guitar.x + 16, 16)
   return {
-    W, H, scale, floorY, portrait: true,
-    hot: { window: win, poster, record, monitor, lamp, radio, guitar, door, arcade },
-    spkL, spkR, cab, tt, desk, shelf, jars: shelfJars(shelf)
+    W, H, scale, ceilY, floorY, portrait: true,
+    hot: { ...wg.hot, poster, monitor: dg.monitor, lamp: dg.lamp, radio: dg.radio, guitar, door, arcade, plant, calendar, photo },
+    win: wg.win, desk: dg.desk, shelf: wg.shelf, jars: wg.jars, rug
   }
 }
 
@@ -168,6 +188,16 @@ function line(c: C, x0: number, y0: number, x1: number, y1: number, col: string)
   }
 }
 
+// draws a little picture given as rows of characters; each character maps to a colour
+function sprite(c: C, x: number, y: number, rows: string[], pal: Record<string, string>) {
+  rows.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      const col = pal[row[rx]]
+      if (col) px(c, x + rx, y + ry, 1, 1, col)
+    }
+  })
+}
+
 function hash(n: number) {
   let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b)
   x ^= x >>> 13
@@ -190,6 +220,34 @@ function hexRgb(hex: string) {
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`
 }
 
+const ease = (p: number) => p * p * (3 - 2 * p)
+
+// ---------- a tiny 3x5 font for the calendar ----------
+
+const GLYPHS: Record<string, string> = {
+  '0': '###|#.#|#.#|#.#|###', '1': '.#.|##.|.#.|.#.|###', '2': '###|..#|###|#..|###', '3': '###|..#|.##|..#|###',
+  '4': '#.#|#.#|###|..#|..#', '5': '###|#..|###|..#|###', '6': '###|#..|###|#.#|###', '7': '###|..#|..#|.#.|.#.',
+  '8': '###|#.#|###|#.#|###', '9': '###|#.#|###|..#|###',
+  A: '.#.|#.#|###|#.#|#.#', B: '##.|#.#|##.|#.#|##.', C: '.##|#..|#..|#..|.##', D: '##.|#.#|#.#|#.#|##.',
+  E: '###|#..|##.|#..|###', F: '###|#..|##.|#..|#..', G: '.##|#..|#.#|#.#|.##', J: '..#|..#|..#|#.#|.#.',
+  L: '#..|#..|#..|#..|###', M: '#.#|###|###|#.#|#.#', N: '##.|#.#|#.#|#.#|#.#', O: '.#.|#.#|#.#|#.#|.#.',
+  P: '##.|#.#|##.|#..|#..', R: '##.|#.#|##.|#.#|#.#', S: '.##|#..|.#.|..#|##.', T: '###|.#.|.#.|.#.|.#.',
+  U: '#.#|#.#|#.#|#.#|###', V: '#.#|#.#|#.#|#.#|.#.', Y: '#.#|#.#|.#.|.#.|.#.'
+}
+
+function text3x5(c: C, x: number, y: number, s: string, col: string, k = 1) {
+  let cx = x
+  for (const ch of s) {
+    const g = GLYPHS[ch]
+    if (g) g.split('|').forEach((row, ry) => {
+      for (let rx = 0; rx < 3; rx++) if (row[rx] === '#') px(c, cx + rx * k, y + ry * k, k, k, col)
+    })
+    cx += 4 * k
+  }
+}
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+
 // ---------- sky ----------
 
 type Sky = { top: string; bottom: string; kind: 'night' | 'dawn' | 'day' | 'dusk' }
@@ -203,8 +261,8 @@ function skyFor(hour: number): Sky {
 
 export function darkness(env: Env) {
   const k = skyFor(env.hour).kind
-  const base = k === 'day' ? 0.02 : k === 'night' ? 0.14 : 0.08
-  return env.lampOn ? base : Math.min(0.6, base + 0.32)
+  const base = k === 'day' ? 0.02 : k === 'night' ? 0.16 : 0.09
+  return env.lampOn ? base : Math.min(0.62, base + 0.34)
 }
 
 // ---------- the room ----------
@@ -213,43 +271,79 @@ const WOOD = '#6b4a35'
 const WOOD_HI = '#8a6446'
 const WOOD_DK = '#4e3426'
 
+function drawCeiling(c: C, L: Layout) {
+  const { W, ceilY } = L
+  // wooden ceiling boards, then a cream crown moulding where it meets the wall
+  px(c, 0, 0, W, ceilY, '#8a5a3e')
+  for (let y = ceilY - 4; y > 0; y -= 4) {
+    px(c, 0, y, W, 1, '#74482f')
+    const off = Math.floor(hash(y * 5 + 1) * 50)
+    for (let x = off; x < W; x += 50) px(c, x, y - 3, 1, 3, '#74482f')
+  }
+  for (let x = 18; x < W; x += 64) {
+    px(c, x, 0, 5, ceilY - 2, '#5e3a27')
+    px(c, x, 0, 1, ceilY - 2, '#7a4f36')
+  }
+  px(c, 0, ceilY - 3, W, 1, '#c99c72')
+  px(c, 0, ceilY - 2, W, 2, '#f3dcb8')
+  px(c, 0, ceilY, W, 1, '#c29a74')
+}
+
 function drawWallAndFloor(c: C, L: Layout) {
-  const { W, H, floorY } = L
-  px(c, 0, 0, W, floorY, '#7a5a5c')
-  for (let x = 2; x < W; x += 8) px(c, x, 0, 2, floorY, '#80605f')
-  for (let x = 6; x < W; x += 8) for (let y = 6; y < floorY; y += 8) {
-    px(c, x, y, 1, 1, '#9a7670')
-    px(c, x - 4, y + 4, 1, 1, '#8d6b67')
+  const { W, H, floorY, ceilY } = L
+  // warm cream wallpaper with soft stripes and little flowers
+  px(c, 0, ceilY, W, floorY - ceilY, '#ecc79c')
+  for (let x = 3; x < W; x += 10) px(c, x, ceilY + 1, 3, floorY - ceilY, '#f1d0a8')
+  for (let x = 8; x < W; x += 10) for (let y = ceilY + 6; y < floorY; y += 10) {
+    const yy = y + ((x / 10) % 2 ? 5 : 0)
+    px(c, x, yy, 1, 1, '#dca77c')
+    px(c, x - 1, yy + 1, 3, 1, '#e3b48a')
+    px(c, x, yy + 2, 1, 1, '#dca77c')
   }
-  px(c, 0, 0, W, 2, '#5a4044')
-  // wood panelling on the lower wall
-  const wy = floorY - 22
-  px(c, 0, wy, W, floorY - wy, '#56604a')
-  px(c, 0, wy, W, 2, '#76805f')
-  px(c, 0, wy + 2, W, 1, '#3e4636')
+  px(c, 0, ceilY + 1, W, 1, 'rgba(120,70,40,0.18)')
+  // sage-green panelling on the lower wall
+  const wy = floorY - 24
+  px(c, 0, wy, W, floorY - wy, '#8aa883')
+  px(c, 0, wy, W, 2, '#b3cca8')
+  px(c, 0, wy + 2, W, 1, '#6d8a68')
   for (let x = 4; x < W; x += 14) {
-    px(c, x, wy + 5, 10, floorY - wy - 10, '#4d5642')
-    px(c, x, wy + 5, 10, 1, '#424a38')
+    px(c, x, wy + 6, 10, floorY - wy - 11, '#7f9d78')
+    px(c, x, wy + 6, 10, 1, '#6d8a68')
+    px(c, x, floorY - 6, 10, 1, '#a3bf99')
   }
-  px(c, 0, floorY - 3, W, 3, '#3e4636')
-  // floor planks
-  px(c, 0, floorY, W, H - floorY, '#6a4530')
+  px(c, 0, floorY - 3, W, 3, '#5f7a5a')
+  px(c, 0, floorY - 3, W, 1, '#4f6a4b')
+  // warm wooden floor
+  px(c, 0, floorY, W, H - floorY, '#9a6644')
   let row = 0
   for (let y = floorY; y < H; y += 5, row++) {
-    px(c, 0, y, W, 1, '#553624')
-    px(c, 0, y + 1, W, 1, row % 2 ? '#74503a' : '#6e4a35')
+    px(c, 0, y, W, 1, '#7a4c31')
+    px(c, 0, y + 1, W, 1, row % 2 ? '#a66f4a' : '#a06a47')
     const off = Math.floor(hash(row * 7 + 3) * 40)
-    for (let x = off; x < W; x += 40) px(c, x, y, 1, 5, '#553624')
+    for (let x = off; x < W; x += 40) px(c, x, y, 1, 5, '#7a4c31')
   }
-  // rug under the stereo
-  const rx = L.spkL.x - 6
-  const rw = L.spkR.x + L.spkR.w - L.spkL.x + 12
-  const ry = L.spkL.y + L.spkL.h - 4
-  px(c, rx + 2, ry, rw - 4, 9, '#a8483a')
-  px(c, rx, ry + 1, rw, 7, '#a8483a')
-  px(c, rx + 2, ry + 2, rw - 4, 1, '#e0a85a')
-  px(c, rx + 2, ry + 6, rw - 4, 1, '#e0a85a')
-  for (let x = rx + 4; x < rx + rw - 4; x += 4) px(c, x, ry + 4, 2, 1, '#f3d9a4')
+  // a round rug
+  const r = L.rug
+  px(c, r.x + 3, r.y, r.w - 6, r.h, '#b8503c')
+  px(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, '#b8503c')
+  px(c, r.x, r.y + 2, r.w, r.h - 4, '#b8503c')
+  px(c, r.x + 3, r.y + 2, r.w - 6, 1, '#f0c27a')
+  px(c, r.x + 3, r.y + r.h - 3, r.w - 6, 1, '#f0c27a')
+  for (let x = r.x + 5; x < r.x + r.w - 5; x += 4) px(c, x, r.y + Math.floor(r.h / 2), 2, 1, '#f7e3b8')
+  if (r.h >= 14) {
+    for (let x = r.x + 7; x < r.x + r.w - 7; x += 8) {
+      px(c, x, r.y + 5, 2, 1, '#7a2e22')
+      px(c, x + 4, r.y + r.h - 6, 2, 1, '#7a2e22')
+    }
+    for (let x = r.x + 2; x < r.x + r.w - 2; x += 2) {
+      px(c, x, r.y - 1, 1, 1, '#f0dcb0')
+      px(c, x, r.y + r.h, 1, 1, '#f0dcb0')
+    }
+  }
+  // doormat
+  const d = L.hot.door
+  px(c, d.x + 2, L.floorY + 2, d.w - 4, 3, '#7a6a4a')
+  px(c, d.x + 3, L.floorY + 3, d.w - 6, 1, '#958560')
 }
 
 function drawFairyLights(c: C, L: Layout, env: Env, emissive: boolean) {
@@ -258,9 +352,9 @@ function drawFairyLights(c: C, L: Layout, env: Env, emissive: boolean) {
   for (let i = 0; i < n; i++) {
     const x = i * 7 + 3
     const ph = (x % span) / span
-    const y = 3 + Math.round(Math.sin(Math.PI * ph) * 4)
+    const y = L.ceilY + 1 + Math.round(Math.sin(Math.PI * ph) * 4)
     if (!emissive) {
-      px(c, x - 3, y - 1, 7, 1, '#4a3530')
+      px(c, x - 3, y - 1, 7, 1, '#6a4a38')
       continue
     }
     const cols = ['#ffd27a', '#ffb35c', '#fff0c2', '#ffc46b']
@@ -275,29 +369,13 @@ function drawFairyLights(c: C, L: Layout, env: Env, emissive: boolean) {
   }
 }
 
-function drawWindowFrame(c: C, r: Rect) {
-  // curtains hang beside the frame, rod above
-  px(c, r.x - 10, r.y - 4, r.w + 20, 1, '#3a2a22')
-  px(c, r.x - 11, r.y - 5, 2, 3, '#c9a24a')
-  px(c, r.x + r.w + 9, r.y - 5, 2, 3, '#c9a24a')
-  for (const side of [0, 1]) {
-    const cx = side === 0 ? r.x - 9 : r.x + r.w + 2
-    px(c, cx, r.y - 3, 7, r.h + 9, '#c98a3e')
-    for (let k = 1; k < 7; k += 2) px(c, cx + k, r.y - 3, 1, r.h + 9, '#a96f2f')
-    px(c, cx, r.y + Math.round(r.h * 0.55), 7, 2, '#c9a24a')
-  }
-  px(c, r.x, r.y, r.w, r.h, WOOD)
-  px(c, r.x, r.y, r.w, 1, WOOD_HI)
+// the frame, the sky and the city behind the glass; the curtains are drawn on top later
+function drawWindow(c: C, r: Rect, env: Env) {
+  px(c, r.x - 1, r.y - 1, r.w + 2, r.h + 2, '#c99a72')
+  px(c, r.x, r.y, r.w, r.h, '#f4e3c8')
   px(c, r.x + 2, r.y + 2, r.w - 4, r.h - 4, '#0a0d1e')
-  px(c, r.x - 3, r.y + r.h, r.w + 6, 2, '#7a5238')
-  px(c, r.x - 3, r.y + r.h, r.w + 6, 1, '#93664a')
-  px(c, r.x - 2, r.y + r.h + 2, r.w + 4, 1, WOOD_DK)
-}
-
-function drawWindowGlass(c: C, r: Rect, env: Env) {
   const g = { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4 }
   const sky = skyFor(env.hour)
-  // nothing outside the glass: clouds drift in from beyond the frame
   c.save()
   c.beginPath()
   c.rect(g.x, g.y, g.w, g.h)
@@ -319,16 +397,16 @@ function drawWindowGlass(c: C, r: Rect, env: Env) {
     c.globalAlpha = 1
   }
   if (sky.kind === 'night') {
-    const mx = g.x + Math.round(g.w * 0.76), my = g.y + 7
+    const mx = g.x + Math.round(g.w * 0.76), my = g.y + 6
     disc(c, mx, my, 3, '#f4efd6')
     px(c, mx - 1, my - 1, 1, 1, '#d8d2b4')
     px(c, mx + 1, my + 1, 1, 1, '#d8d2b4')
     glow(c, mx, my, 10, '244,239,214', 0.18)
   } else if (sky.kind === 'day') {
-    disc(c, g.x + Math.round(g.w * 0.78), g.y + 7, 3, '#ffe27a')
+    disc(c, g.x + Math.round(g.w * 0.78), g.y + 6, 3, '#ffe27a')
     for (let k = 0; k < 3; k++) {
       const cxp = g.x + ((Math.floor(hash(k + 40) * g.w) + Math.floor(t * (1 + k * 0.4))) % (g.w + 20)) - 10
-      const cyp = g.y + 5 + k * 6
+      const cyp = g.y + 4 + k * 5
       c.globalAlpha = 0.85
       px(c, cxp, cyp, 9, 2, '#ffffff')
       px(c, cxp + 2, cyp - 1, 5, 1, '#ffffff')
@@ -338,7 +416,7 @@ function drawWindowGlass(c: C, r: Rect, env: Env) {
   // skyline, with the CN Tower
   const bcol = sky.kind === 'day' ? '#5a6a92' : sky.kind === 'night' ? '#0b0e25' : '#2a2140'
   const towerX = g.x + Math.round(g.w * 0.66)
-  const towerTop = g.y + Math.round(g.h * 0.16)
+  const towerTop = g.y + Math.round(g.h * 0.12)
   const base = g.y + g.h
   px(c, towerX, towerTop, 1, base - towerTop, bcol)
   px(c, towerX - 1, towerTop + Math.round(g.h * 0.32), 3, 3, bcol)
@@ -347,7 +425,7 @@ function drawWindowGlass(c: C, r: Rect, env: Env) {
   let x = g.x, i = 0
   while (x < g.x + g.w) {
     const bw = 4 + Math.floor(hash(i * 17 + 2) * 6)
-    const bh = 5 + Math.floor(hash(i * 31 + 9) * g.h * 0.36)
+    const bh = 4 + Math.floor(hash(i * 31 + 9) * g.h * 0.36)
     px(c, x, base - bh, Math.min(bw, g.x + g.w - x), bh, bcol)
     if (sky.kind !== 'day') {
       for (let wy = base - bh + 2; wy < base - 1; wy += 2) {
@@ -361,7 +439,6 @@ function drawWindowGlass(c: C, r: Rect, env: Env) {
     x += bw + (hash(i * 7) < 0.3 ? 1 : 0)
     i++
   }
-  // weather
   if (env.weather === 'snow') {
     for (let k = 0; k < 22; k++) {
       const sp = 4 + hash(k * 3) * 5
@@ -379,9 +456,113 @@ function drawWindowGlass(c: C, r: Rect, env: Env) {
     c.globalAlpha = 1
   }
   c.restore()
-  // mullions
-  px(c, r.x + Math.floor(r.w / 2), r.y, 1, r.h, WOOD)
-  px(c, r.x, r.y + Math.round(r.h * 0.45), r.w, 1, WOOD)
+  // cross bars and the sill
+  px(c, r.x + Math.floor(r.w / 2), r.y, 1, r.h, '#f4e3c8')
+  px(c, r.x, r.y + Math.round(r.h * 0.45), r.w, 1, '#f4e3c8')
+  px(c, r.x - 4, r.y + r.h, r.w + 8, 2, '#f4e3c8')
+  px(c, r.x - 4, r.y + r.h + 2, r.w + 8, 1, '#b8916a')
+}
+
+// how wide each curtain is right now: wide and touching when closed, a narrow bunch when open
+function curtainWidth(r: Rect, open: number) {
+  const closed = r.w / 2 + 10
+  return Math.round(closed + (7 - closed) * ease(Math.max(0, Math.min(1, open))))
+}
+
+// the part of the glass that the curtains leave uncovered
+function openGlass(r: Rect, open: number): Rect | null {
+  const lw = curtainWidth(r, open)
+  const x0 = Math.max(r.x + 2, r.x - 10 + lw)
+  const x1 = Math.min(r.x + r.w - 2, r.x + r.w + 10 - lw)
+  return x1 - x0 >= 1 ? { x: x0, y: r.y + 2, w: x1 - x0, h: r.h - 4 } : null
+}
+
+function drawCurtains(c: C, r: Rect, env: Env) {
+  const lw = curtainWidth(r, env.curtain)
+  const top = r.y - 3
+  const h = r.h + 9
+  // rod with gold ends
+  px(c, r.x - 13, r.y - 5, r.w + 26, 1, '#4a3226')
+  px(c, r.x - 14, r.y - 6, 2, 3, '#d9b25a')
+  px(c, r.x + r.w + 12, r.y - 6, 2, 3, '#d9b25a')
+  for (const side of [0, 1]) {
+    const x0 = side === 0 ? r.x - 10 : r.x + r.w + 10 - lw
+    px(c, x0, top, lw, h, '#d9853f')
+    // folds: closer together when bunched up
+    const step = lw > 12 ? 4 : 2
+    for (let k = 1; k < lw; k += step) px(c, x0 + k, top, 1, h, '#b4652b')
+    for (let k = 2; k < lw; k += step * 2) px(c, x0 + k, top, 1, h, '#eaa35c')
+    px(c, x0, top + h - 1, lw, 1, '#9c5522')
+    // rings on the rod
+    for (let k = 0; k < lw; k += 4) px(c, x0 + k, top - 1, 2, 1, '#d9b25a')
+    if (env.curtain > 0.85) px(c, x0, r.y + Math.round(r.h * 0.55), lw, 2, '#e6c06a')
+  }
+}
+
+function drawShelf(c: C, L: Layout) {
+  const s = L.shelf
+  px(c, s.x, s.y, s.w, 2, WOOD)
+  px(c, s.x, s.y, s.w, 1, WOOD_HI)
+  px(c, s.x + 4, s.y + 2, 2, 3, WOOD_DK)
+  px(c, s.x + s.w - 6, s.y + 2, 2, 3, WOOD_DK)
+  for (const j of L.jars) {
+    px(c, j.x + 2, j.y, 4, 2, '#b08a5a')
+    px(c, j.x + 1, j.y + 2, 6, 1, '#6f87a6')
+    px(c, j.x, j.y + 3, 8, 9, '#6f87a6')
+    px(c, j.x + 1, j.y + 3, 6, 8, '#141a2c')
+  }
+}
+
+function drawJarLiquid(c: C, L: Layout, env: Env) {
+  L.jars.forEach((j, i) => {
+    const col = env.jarColors[i] ?? '#c6ff3d'
+    const lvl = 5 + (i % 3)
+    const top = j.y + 11 - lvl
+    px(c, j.x + 1, top, 6, lvl, col)
+    c.globalAlpha = 0.45
+    px(c, j.x + 1, top, 6, 1, '#ffffff')
+    c.globalAlpha = 1
+    for (let k = 0; k < 2; k++) {
+      const by = top + lvl - 1 - (((env.t * (2 + k) + i * 1.7 + k * 3) % lvl) | 0)
+      c.globalAlpha = 0.7
+      px(c, j.x + 2 + ((i * 3 + k * 2) % 4), by, 1, 1, '#ffffff')
+      c.globalAlpha = 1
+    }
+    px(c, j.x + 1, j.y + 4, 1, 6, 'rgba(255,255,255,0.35)')
+    px(c, j.x + 2, j.y + 7, 4, 2, '#d8cfb6')
+    const pulse = 0.7 + 0.3 * Math.sin(env.t * 1.5 + i)
+    glow(c, j.x + 4, j.y + 7, 10, hexRgb(col), 0.18 * pulse)
+  })
+}
+
+function drawDoor(c: C, d: Rect) {
+  const { x, y, w, h } = d
+  // casing, door, two sunken panels, a brass knob and the "contact" sign
+  px(c, x - 3, y - 3, w + 6, h + 3, '#f0dcbc')
+  px(c, x - 3, y - 3, w + 6, 1, '#fff1d8')
+  px(c, x - 1, y - 1, w + 2, h + 1, '#9c7452')
+  px(c, x, y, w, h, '#8a5636')
+  px(c, x, y, 1, h, '#a06a46')
+  const upH = Math.round(h * 0.34)
+  const loY = y + upH + 10
+  for (const [py, ph] of [[y + 5, upH], [loY, h - (loY - y) - 5]] as const) {
+    px(c, x + 4, py, w - 8, ph, '#76472b')
+    px(c, x + 4, py, w - 8, 1, '#5e3820')
+    px(c, x + 4, py, 1, ph, '#5e3820')
+    px(c, x + 4, py + ph - 1, w - 8, 1, '#a06a46')
+  }
+  const ky = y + Math.round(h * 0.52)
+  px(c, x + w - 6, ky, 3, 3, '#e8c46a')
+  px(c, x + w - 6, ky, 1, 1, '#fff0b0')
+  px(c, x + w - 6, ky + 4, 3, 1, '#5e3820')
+  // the sign on a string
+  const sx = x + Math.round(w / 2) - 8
+  line(c, sx + 3, y + 12, x + Math.round(w / 2), y + 8, '#3a2a22')
+  line(c, sx + 13, y + 12, x + Math.round(w / 2), y + 8, '#3a2a22')
+  px(c, sx, y + 12, 17, 9, '#3a2a22')
+  px(c, sx + 1, y + 13, 15, 7, '#fbf1dc')
+  px(c, sx + 3, y + 15, 11, 1, '#3a3a3a')
+  px(c, sx + 3, y + 17, 7, 1, '#e8553a')
 }
 
 function drawPoster(c: C, r: Rect, img: HTMLCanvasElement | null) {
@@ -501,76 +682,56 @@ export function makePosterImage(src: HTMLImageElement, w: number, h: number) {
   return cv
 }
 
-function drawShelf(c: C, L: Layout, env: Env) {
-  const s = L.shelf
-  for (const py of [s.y, s.y + 18, s.y + 36]) {
-    px(c, s.x, py, s.w, 2, WOOD)
-    px(c, s.x, py, s.w, 1, WOOD_HI)
-    px(c, s.x + 3, py + 2, 2, 2, WOOD_DK)
-    px(c, s.x + s.w - 5, py + 2, 2, 2, WOOD_DK)
+// a small photo of a flower for the frame on the wall, cut from the Little Bloom picture
+export function makePhotoImage(src: HTMLImageElement, w: number, h: number) {
+  const sw = src.naturalWidth, sh = src.naturalHeight
+  // the big daisy, lower middle of the picture
+  const cx = sw * 0.5, cy = sh * 0.64
+  const cropH = sh * 0.26
+  const cropW = (cropH * w) / h
+  let step: HTMLCanvasElement | HTMLImageElement = src
+  let sx = cx - cropW / 2, sy = cy - cropH / 2, sW = cropW, sH = cropH
+  let cw = w * 8, ch = h * 8
+  while (true) {
+    const t = document.createElement('canvas')
+    t.width = cw
+    t.height = ch
+    const tc = t.getContext('2d')!
+    tc.imageSmoothingQuality = 'high'
+    tc.drawImage(step, sx, sy, sW, sH, 0, 0, cw, ch)
+    step = t; sx = 0; sy = 0; sW = cw; sH = ch
+    if (cw === w) break
+    cw = Math.max(w, cw / 2); ch = Math.max(h, ch / 2)
   }
-  // a tiny robot and a plant on top
-  const rx = s.x + 4, ry = s.y - 7
-  px(c, rx, ry + 2, 6, 5, '#8d93a8')
-  px(c, rx + 1, ry + 3, 4, 2, '#2a2d3a')
-  px(c, rx + 2, ry, 1, 2, '#8d93a8')
-  px(c, rx + 1, ry + 7, 1, 0, '#8d93a8')
-  const px0 = s.x + s.w - 12, py0 = s.y - 6
-  px(c, px0, py0, 8, 6, '#a35a3c')
-  px(c, px0 - 1, py0, 10, 1, '#b96a4a')
-  const sw = env.reduced ? 0 : Math.round(Math.sin(env.t * 0.8))
-  px(c, px0 + 1 + sw, py0 - 3, 2, 3, '#3f8f4a')
-  px(c, px0 + 4, py0 - 5, 2, 5, '#58b05f')
-  px(c, px0 + 6 - sw, py0 - 3, 2, 3, '#3f8f4a')
-  px(c, px0 + 2 + sw, py0 - 6, 2, 2, '#58b05f')
-  // books
-  const cols = ['#c6ff3d', '#ff6b4a', '#7aa7ff']
-  cols.forEach((col, k) => px(c, s.x + 46 + k * 2, s.y + 36 - 10 + (k === 1 ? 1 : 0), 2, 10 - (k === 1 ? 1 : 0), col))
-  // jar glass
-  for (const j of L.jars) {
-    px(c, j.x + 2, j.y, 5, 2, '#b08a5a')
-    px(c, j.x + 1, j.y + 2, 7, 1, '#6f87a6')
-    px(c, j.x, j.y + 3, 9, 9, '#6f87a6')
-    px(c, j.x + 1, j.y + 3, 7, 8, '#141a2c')
-  }
+  return step as HTMLCanvasElement
 }
 
-function drawJarLiquid(c: C, L: Layout, env: Env) {
-  L.jars.forEach((j, i) => {
-    const col = env.jarColors[i] ?? '#c6ff3d'
-    const lvl = 5 + (i % 3)
-    const top = j.y + 11 - lvl
-    px(c, j.x + 1, top, 7, lvl, col)
-    c.globalAlpha = 0.45
-    px(c, j.x + 1, top, 7, 1, '#ffffff')
-    c.globalAlpha = 1
-    for (let k = 0; k < 2; k++) {
-      const by = top + lvl - 1 - (((env.t * (2 + k) + i * 1.7 + k * 3) % lvl) | 0)
-      c.globalAlpha = 0.7
-      px(c, j.x + 2 + ((i * 3 + k * 2) % 5), by, 1, 1, '#ffffff')
-      c.globalAlpha = 1
-    }
-    px(c, j.x + 1, j.y + 4, 1, 6, 'rgba(255,255,255,0.35)')
-    px(c, j.x + 2, j.y + 7, 5, 2, '#d8cfb6')
-    const pulse = 0.7 + 0.3 * Math.sin(env.t * 1.5 + i)
-    glow(c, j.x + 4.5, j.y + 7, 11, hexRgb(col), 0.2 * pulse)
-  })
+function drawPhoto(c: C, r: Rect, img: HTMLCanvasElement | null) {
+  px(c, r.x + 1, r.y + 1, r.w, r.h, 'rgba(60,30,10,0.25)')
+  px(c, r.x, r.y, r.w, r.h, '#5a3b28')
+  px(c, r.x, r.y, r.w, 1, '#7a5238')
+  px(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, '#fbf6ec')
+  if (img) c.drawImage(img, r.x + 3, r.y + 3, r.w - 6, r.h - 6)
+  else px(c, r.x + 3, r.y + 3, r.w - 6, r.h - 6, '#c9a690')
+  // the nail and string
+  line(c, r.x + 3, r.y, r.x + Math.floor(r.w / 2), r.y - 4, '#3a2a22')
+  line(c, r.x + r.w - 4, r.y, r.x + Math.floor(r.w / 2), r.y - 4, '#3a2a22')
+  px(c, r.x + Math.floor(r.w / 2), r.y - 5, 1, 1, '#8a8a8a')
 }
 
-function drawDoor(c: C, d: Rect) {
-  px(c, d.x - 2, d.y - 2, d.w + 4, d.h + 2, '#2e211b')
-  px(c, d.x, d.y, d.w, d.h, '#5a3f2e')
-  px(c, d.x + 3, d.y + 4, d.w - 6, 22, '#4e3627')
-  px(c, d.x + 3, d.y + 30, d.w - 6, 27, '#4e3627')
-  px(c, d.x + 3, d.y + 4, d.w - 6, 1, '#3e2a1e')
-  px(c, d.x + 3, d.y + 30, d.w - 6, 1, '#3e2a1e')
-  px(c, d.x + d.w - 5, d.y + 33, 2, 2, '#e0c070')
-  // the sign
-  px(c, d.x + 10, d.y + 8, 1, 3, '#2a2a2a')
-  px(c, d.x + 3, d.y + 11, 16, 8, '#2a2a2a')
-  px(c, d.x + 4, d.y + 12, 14, 6, '#efe6cf')
-  px(c, d.x + 6, d.y + 13, 10, 1, '#3a3a3a')
-  px(c, d.x + 6, d.y + 15, 7, 1, '#ff6b4a')
+function drawCalendar(c: C, r: Rect, env: Env) {
+  px(c, r.x + 1, r.y + 1, r.w, r.h, 'rgba(60,30,10,0.25)')
+  px(c, r.x, r.y, r.w, r.h, '#fffaf0')
+  px(c, r.x, r.y, r.w, 7, '#d9453a')
+  px(c, r.x, r.y + r.h - 1, r.w, 1, '#d8cbb4')
+  const mon = MONTHS[env.month] ?? 'DEC'
+  text3x5(c, r.x + Math.round((r.w - 11) / 2), r.y + 1, mon, '#ffffff')
+  const day = String(env.day || 1)
+  const dw = day.length * 8 - 2
+  text3x5(c, r.x + Math.round((r.w - dw) / 2), r.y + 8, day, '#2a2a30', 2)
+  // binding rings
+  px(c, r.x + 4, r.y - 1, 1, 2, '#3a3a40')
+  px(c, r.x + r.w - 5, r.y - 1, 1, 2, '#3a3a40')
 }
 
 function drawDesk(c: C, L: Layout) {
@@ -585,7 +746,7 @@ function drawDesk(c: C, L: Layout) {
   px(c, d.x, y, d.w, 3, '#7a5238')
   px(c, d.x, y, d.w, 1, '#93664a')
   px(c, d.x, y + 3, d.w, 1, WOOD_DK)
-  c.globalAlpha = 0.35
+  c.globalAlpha = 0.3
   ell(c, d.x + 3, L.floorY + 8, 4, 1, '#000')
   ell(c, d.x + d.w - 4, L.floorY + 8, 4, 1, '#000')
   c.globalAlpha = 1
@@ -598,7 +759,6 @@ function drawMonitor(c: C, m: Rect) {
   px(c, m.x + 2, m.y + 2, m.w - 4, bh - 5, '#050a06')
   px(c, m.x + m.w / 2 - 1, m.y + bh, 3, 3, '#1a1c22')
   px(c, m.x + m.w / 2 - 6, m.y + m.h - 1, 12, 1, '#2a2d36')
-  // keyboard
   px(c, m.x + 6, m.y + m.h + 1, 24, 2, '#2f323c')
   for (let k = 0; k < 11; k++) px(c, m.x + 7 + k * 2, m.y + m.h + 1, 1, 1, '#4a4e5c')
 }
@@ -664,67 +824,31 @@ function drawRadio(c: C, r: Rect, env: Env, emissive: boolean) {
   }
 }
 
-function drawSpeaker(c: C, s: Rect, env: Env) {
-  c.globalAlpha = 0.35
-  ell(c, s.x + s.w / 2, s.y + s.h, 7, 1, '#000')
-  c.globalAlpha = 1
-  px(c, s.x, s.y, s.w, s.h, '#3a3342')
-  px(c, s.x + 1, s.y + 1, s.w - 2, s.h - 2, '#221d29')
-  px(c, s.x, s.y, s.w, 1, '#4a4254')
-  const cx = s.x + Math.floor(s.w / 2)
-  disc(c, cx, s.y + 5, 2, '#0f0d12')
-  px(c, cx, s.y + 5, 1, 1, '#6a6475')
-  const r = 4 + Math.round(env.bass * 1.4)
-  disc(c, cx, s.y + s.h - 9, r, '#0e0c11')
-  disc(c, cx, s.y + s.h - 9, Math.max(1, r - 2), '#2b2733')
-  disc(c, cx, s.y + s.h - 9, 1, '#6a6475')
-}
-
-function drawCabinet(c: C, L: Layout) {
-  const b = L.cab
-  c.globalAlpha = 0.35
-  ell(c, b.x + b.w / 2, b.y + b.h, b.w / 2 + 2, 1, '#000')
-  c.globalAlpha = 1
-  px(c, b.x, b.y, b.w, b.h, '#4a3328')
-  px(c, b.x - 1, b.y, b.w + 2, 2, '#5d4232')
-  px(c, b.x - 1, b.y, b.w + 2, 1, '#74543f')
-  px(c, b.x + 2, b.y + 4, 19, b.h - 6, '#2c1e18')
-  const cols = ['#c6ff3d', '#ff6b4a', '#7aa7ff', '#ffd35a', '#e9e3d3', '#b38cff', '#5ee0d0']
-  for (let k = 0; k < 9; k++) {
-    const h = b.h - 8 - (hash(k + 90) < 0.3 ? 2 : 0)
-    px(c, b.x + 3 + k * 2, b.y + b.h - 3 - h, 1, h, cols[Math.floor(hash(k * 3 + 77) * cols.length)])
-  }
-  px(c, b.x + 24, b.y + 4, 17, 12, '#121016')
-  px(c, b.x + 2, b.y + b.h, 2, 1, '#2a1c16')
-  px(c, b.x + b.w - 4, b.y + b.h, 2, 1, '#2a1c16')
-}
-
 // a little arcade cabinet: the games live here
 function drawArcade(c: C, a: Rect, env: Env, emissive: boolean) {
   const { x, y, w, h } = a
   if (!emissive) {
-    c.globalAlpha = 0.35
+    c.globalAlpha = 0.3
     ell(c, x + w / 2, y + h, w / 2 + 2, 1, '#000')
     c.globalAlpha = 1
-    px(c, x + 1, y + 7, w - 2, h - 7, '#3b1f5e') // body
-    px(c, x, y, w, 8, '#4a2877') // marquee box
+    px(c, x + 1, y + 7, w - 2, h - 7, '#3b1f5e')
+    px(c, x, y, w, 8, '#4a2877')
     px(c, x, y, w, 1, '#6a3fa8')
     px(c, x + 1, y + 9, w - 2, 1, '#2a1444')
-    px(c, x + 2, y + 10, w - 4, 15, '#1a0f2a') // screen bezel
-    px(c, x + 3, y + 11, w - 6, 13, '#05040a') // screen
-    px(c, x, y + 26, w, 5, '#5a3290') // control deck
+    px(c, x + 2, y + 10, w - 4, 15, '#1a0f2a')
+    px(c, x + 3, y + 11, w - 6, 13, '#05040a')
+    px(c, x, y + 26, w, 5, '#5a3290')
     px(c, x, y + 26, w, 1, '#7a52b8')
-    px(c, x + 4, y + 27, 1, 3, '#2a1a1a') // joystick
+    px(c, x + 4, y + 27, 1, 3, '#2a1a1a')
     px(c, x + 3, y + 26, 3, 2, '#ff5a6e')
     px(c, x + 10, y + 28, 2, 2, '#ffd35a')
     px(c, x + 13, y + 28, 2, 2, '#5ee0d0')
-    px(c, x + 7, y + 34, 4, 5, '#2a1444') // coin door
+    px(c, x + 7, y + 34, 4, 5, '#2a1444')
     px(c, x + 8, y + 35, 2, 1, '#e0c070')
     px(c, x + 1, y + h - 2, w - 2, 2, '#2a1444')
     px(c, x + 1, y + 7, 1, h - 7, '#4b2a75')
     return
   }
-  // marquee glow and a tiny game on the screen
   const hue = ['#ff5a6e', '#ffd35a', '#5ee0d0', '#b38cff']
   for (let k = 0; k < 4; k++) px(c, x + 2 + k * 4, y + 2, 3, 3, hue[(k + Math.floor(env.t * 2)) % 4])
   const sx = x + 3
@@ -733,11 +857,11 @@ function drawArcade(c: C, a: Rect, env: Env, emissive: boolean) {
   const sh = 13
   const t = env.reduced ? 0 : env.t
   px(c, sx, sy, sw, sh, '#0d0a24')
-  for (let k = 0; k < 6; k++) px(c, sx + ((k * 5 + Math.floor(t * 8)) % sw), sy + 1 + ((k * 7) % (sh - 2)), 1, 1, '#4a4a8a') // stars
+  for (let k = 0; k < 6; k++) px(c, sx + ((k * 5 + Math.floor(t * 8)) % sw), sy + 1 + ((k * 7) % (sh - 2)), 1, 1, '#4a4a8a')
   const bx = sx + Math.floor((Math.sin(t * 1.3) + 1) / 2 * (sw - 3))
-  px(c, bx, sy + sh - 3, 3, 2, '#5ee0d0') // player
+  px(c, bx, sy + sh - 3, 3, 2, '#5ee0d0')
   const ey = sy + 1 + Math.floor((t * 6) % (sh - 5))
-  px(c, sx + 2 + Math.floor(hash(Math.floor(t * 6 / (sh - 5))) * (sw - 4)), ey, 2, 2, '#ff5a6e') // falling thing
+  px(c, sx + 2 + Math.floor(hash(Math.floor(t * 6 / (sh - 5))) * (sw - 4)), ey, 2, 2, '#ff5a6e')
   c.globalAlpha = 0.25
   for (let yy = sy; yy < sy + sh; yy += 2) px(c, sx, yy, sw, 1, '#000')
   c.globalAlpha = 1
@@ -745,46 +869,16 @@ function drawArcade(c: C, a: Rect, env: Env, emissive: boolean) {
   glow(c, x + w / 2, y + 3, 14, '255,180,120', 0.1)
 }
 
-function drawEq(c: C, L: Layout, env: Env) {
-  const b = L.cab
-  for (let i = 0; i < 8; i++) {
-    const v = env.playing ? env.bands[i] ?? 0 : 0.06 + 0.04 * Math.sin(env.t * 0.8 + i)
-    const n = Math.max(1, Math.round(v * 10))
-    for (let k = 0; k < n; k++) {
-      const col = k >= 8 ? '#ff4a3a' : k >= 6 ? '#ffd35a' : '#c6ff3d'
-      px(c, b.x + 25 + i * 2, b.y + 14 - k, 1, 1, col)
-    }
-  }
-}
-
-function drawTurntable(c: C, tt: Rect, env: Env) {
-  px(c, tt.x, tt.y + 2, tt.w, 5, '#2a2630')
-  px(c, tt.x, tt.y + 2, tt.w, 1, '#3c3744')
-  px(c, tt.x, tt.y + 6, tt.w, 1, '#1c1a21')
-  const cx = tt.x + 14, cy = tt.y + 3
-  ell(c, cx, cy, 12, 3, '#16161c')
-  ell(c, cx, cy, 10, 2, '#0b0b0e')
-  ell(c, cx, cy, 3, 1, '#ff6b4a')
-  px(c, cx, cy, 1, 1, '#ddd')
-  const a = env.playing ? env.t * 3.4 : 0.6
-  px(c, cx + Math.round(Math.cos(a) * 8), cy + Math.round(Math.sin(a) * 2), 1, 1, '#555566')
-  px(c, cx + Math.round(Math.cos(a + 3.1) * 6), cy + Math.round(Math.sin(a + 3.1) * 1), 1, 1, '#3b3b48')
-  const pvx = tt.x + 30, pvy = tt.y + 2
-  disc(c, pvx, pvy, 1, '#b9b9c4')
-  const ex = env.playing ? cx + 7 : tt.x + 33
-  const ey = env.playing ? cy - 1 : tt.y + 5
-  line(c, pvx, pvy, ex, ey, '#cfcfd8')
-  px(c, ex - 1, ey, 2, 1, '#e8e8f0')
-}
-
+// the acoustic guitar on its stand: the band's songs play from here
 function drawGuitar(c: C, g: Rect, env: Env) {
-  c.globalAlpha = 0.35
-  ell(c, g.x + 8, g.y + g.h, 7, 1, '#000')
+  const b = g.y + g.h
+  const cx = g.x + 9
+  c.globalAlpha = 0.3
+  ell(c, cx, b, 8, 1, '#000')
   c.globalAlpha = 1
-  line(c, g.x + 2, g.y + g.h, g.x + 8, g.y + g.h - 14, '#1d1b22')
-  line(c, g.x + 14, g.y + g.h, g.x + 8, g.y + g.h - 14, '#1d1b22')
-  const cx = g.x + 8
-  const lo = g.y + g.h - 12, up = g.y + g.h - 23
+  line(c, g.x + 2, b, cx, b - 12, '#1d1b22')
+  line(c, g.x + 16, b, cx, b - 12, '#1d1b22')
+  const lo = b - 11, up = b - 21
   disc(c, cx, lo, 7, '#5a1d12')
   disc(c, cx, up, 5, '#5a1d12')
   disc(c, cx, lo, 6, '#8a2f1c')
@@ -792,10 +886,10 @@ function drawGuitar(c: C, g: Rect, env: Env) {
   disc(c, cx, lo, 4, '#c8582a')
   disc(c, cx, up, 2, '#c8582a')
   disc(c, cx, lo, 2, '#e8964a')
-  disc(c, cx, g.y + g.h - 17, 2, '#1a0f0a')
+  disc(c, cx, b - 16, 2, '#1a0f0a')
   px(c, cx - 2, lo + 3, 5, 1, '#2a160e')
-  px(c, cx - 1, g.y + 6, 2, g.h - 32, '#4e3426')
-  for (let y = g.y + 9; y < g.y + g.h - 27; y += 3) px(c, cx - 1, y, 2, 1, '#c9b48a')
+  px(c, cx - 1, g.y + 6, 2, up - 4 - (g.y + 6), '#4e3426')
+  for (let y = g.y + 9; y < up - 4; y += 3) px(c, cx - 1, y, 2, 1, '#c9b48a')
   px(c, cx - 2, g.y, 4, 7, '#3a261c')
   for (let k = 0; k < 3; k++) {
     px(c, cx - 3, g.y + 1 + k * 2, 1, 1, '#d8d0b0')
@@ -803,23 +897,136 @@ function drawGuitar(c: C, g: Rect, env: Env) {
   }
   const wob = env.playing && env.bass > 0.55 && Math.floor(env.t * 30) % 2 ? 1 : 0
   c.globalAlpha = 0.6
-  px(c, cx + wob * 0, g.y + 6, 1, g.h - 26, '#efe9d6')
+  px(c, cx + wob, g.y + 6, 1, g.h - 15, '#efe9d6')
   c.globalAlpha = 1
 }
 
-function drawCandle(c: C, L: Layout, env: Env) {
-  const x = L.shelf.x + 24, y = L.shelf.y - 5
-  c.globalCompositeOperation = 'source-over'
-  px(c, x, y, 3, 5, '#f3e6c8')
-  px(c, x, y, 3, 1, '#fff6e0')
-  const fl = env.reduced ? 0 : Math.sin(env.t * 9) * 0.5 + Math.sin(env.t * 23) * 0.3
-  px(c, x + 1, y - 3 + (fl > 0.4 ? 1 : 0), 1, 3, '#ffb347')
-  px(c, x + 1, y - 2, 1, 1, '#fff4c0')
-  c.globalCompositeOperation = 'lighter'
-  glow(c, x + 1.5, y - 2, 16, '255,170,80', 0.22 + fl * 0.05)
+// ---------- the monstera ----------
+
+const LEAVES = [
+  { dx: -1, dy: -26, rx: 6, ry: 4, tilt: 0 },
+  { dx: 9, dy: -22, rx: 7, ry: 5, tilt: 1 },
+  { dx: -9, dy: -19, rx: 7, ry: 5, tilt: -1 },
+  { dx: 1, dy: -14, rx: 6, ry: 4, tilt: 0 },
+  { dx: -11, dy: -8, rx: 6, ry: 4, tilt: -1 },
+  { dx: 11, dy: -10, rx: 6, ry: 4, tilt: 1 }
+]
+
+function leaf(c: C, cx: number, cy: number, rx: number, ry: number, tilt: number) {
+  for (let dy = -ry; dy <= ry; dy++) {
+    const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)) + 0.3)
+    const sx = Math.round(-tilt * dy * 0.5)
+    const x0 = cx + sx - w
+    px(c, x0, cy + dy, w * 2 + 1, 1, dy < 0 ? '#58b860' : '#43a052')
+    px(c, x0, cy + dy, 1, 1, '#2c7a3c')
+    px(c, x0 + w * 2, cy + dy, 1, 1, '#2c7a3c')
+  }
+  // midrib and the splits that make it a monstera leaf
+  if (tilt === 0) {
+    px(c, cx, cy - ry + 1, 1, ry * 2 - 1, '#7fd27e')
+    for (const dy of [-2, 0, 2]) {
+      const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)))
+      px(c, cx - w, cy + dy, 3, 1, '#1f5a2c')
+      px(c, cx + w - 2, cy + dy, 3, 1, '#1f5a2c')
+    }
+  } else {
+    line(c, cx - tilt * (rx - 1), cy + 1, cx + tilt * (rx - 1), cy - 1, '#7fd27e')
+    for (const k of [-3, 0, 3]) {
+      const xx = cx + tilt * k
+      px(c, xx, cy - ry + (tilt * k > 0 ? 0 : 1), 1, 3, '#1f5a2c')
+      px(c, xx, cy + ry - 2 - (tilt * k > 0 ? 1 : 0), 1, 3, '#1f5a2c')
+    }
+  }
 }
 
-// ---------- notes floating out of the speakers ----------
+const CAN = {
+  level: [
+    '...hhhh....',
+    '..h....h...',
+    '.bbbbbbbb.s',
+    '.bllbbbbbss',
+    '.bbbbbbbss.',
+    '.bbbbbbbb..',
+    '..bbbbbb...'
+  ],
+  tilt: [
+    '..hhh......',
+    '.h...hb....',
+    '.h.bbbbb...',
+    '..bllbbbb..',
+    '..bbbbbbbb.',
+    '...bbbbbbs.',
+    '....bbbbss.',
+    '.....bb..s.',
+    '..........s'
+  ],
+  pal: { h: '#3d5e74', b: '#6fb2d6', l: '#c9ecff', s: '#4f8fb4' }
+}
+const HEART = ['.#.#.', '#####', '#####', '.###.', '..#..']
+
+function drawPlant(c: C, p: Rect, env: Env) {
+  const bottom = p.y + p.h
+  const cx = p.x + Math.floor(p.w / 2)
+  const potTop = bottom - 11
+  // sway: a gentle breath, and a happy wiggle after watering
+  const a = env.waterAge
+  let sway = env.reduced ? 0 : Math.sin(env.t * 0.7) * 0.45
+  if (a > 0.9 && a < 5) sway += Math.sin((a - 0.9) * 8) * 1.7 * Math.exp(-(a - 0.9) * 0.9)
+  c.globalAlpha = 0.3
+  ell(c, cx, bottom, 11, 1, '#000')
+  c.globalAlpha = 1
+  // stems first, leaves over them
+  for (const l of LEAVES) {
+    const lift = -l.dy / 26
+    const lx = cx + l.dx + Math.round(sway * lift * 2)
+    line(c, cx + Math.sign(l.dx), potTop, lx - l.tilt * 2, potTop + l.dy + l.ry - 1, '#2f7a3c')
+  }
+  for (const l of LEAVES) {
+    const lift = -l.dy / 26
+    leaf(c, cx + l.dx + Math.round(sway * lift * 2), potTop + l.dy, l.rx, l.ry, l.tilt)
+  }
+  // a woven basket pot
+  for (let k = 0; k < 11; k++) {
+    const inset = Math.floor(k / 4)
+    px(c, cx - 9 + inset, potTop + k, 19 - inset * 2, 1, k % 3 === 1 ? '#a87a46' : '#c49558')
+  }
+  for (let k = 0; k < 19; k += 3) px(c, cx - 9 + k, potTop + 1, 1, 9, 'rgba(110,70,30,0.35)')
+  px(c, cx - 10, potTop - 1, 21, 2, '#d8ae6e')
+  px(c, cx - 10, potTop - 1, 21, 1, '#e8c487')
+
+  if (a < 0) return
+  // the watering can comes in, tips, and leaves again
+  const inA = Math.min(1, a / 0.4)
+  const outA = a > 2.6 ? Math.max(0, 1 - (a - 2.6) / 0.4) : 1
+  const alpha = Math.min(inA, outA)
+  if (alpha > 0) {
+    const tipped = a > 0.45 && a < 2.5
+    const cxCan = p.x - 6 + Math.round((1 - inA) * -6)
+    const cyCan = p.y - 13
+    c.globalAlpha = alpha
+    sprite(c, cxCan, cyCan, tipped ? CAN.tilt : CAN.level, CAN.pal)
+    c.globalAlpha = 1
+    if (tipped) {
+      const sx = cxCan + 10, sy = cyCan + 9
+      for (let k = 0; k < 5; k++) {
+        const ph = (a * 2.4 + k / 5) % 1
+        c.globalAlpha = 0.9 - ph * 0.4
+        px(c, sx + Math.round(ph * 3), sy + Math.round(ph * 14), 1, 2, '#8fd8ff')
+      }
+      c.globalAlpha = 1
+    }
+  }
+  // hearts float up once the plant has had its drink
+  for (const [ts, ox] of [[1.3, -7], [1.7, 5], [2.1, -1], [2.5, 8], [2.9, -10]] as const) {
+    const age = a - ts
+    if (age < 0 || age > 1.8) continue
+    c.globalAlpha = Math.max(0, 1 - age / 1.8)
+    sprite(c, cx + ox - 2 + Math.round(Math.sin(age * 5 + ox) * 1), p.y - 2 - Math.round(age * 11), HEART, { '#': '#ff6b8a' })
+    c.globalAlpha = 1
+  }
+}
+
+// ---------- notes floating out of the guitar ----------
 
 export interface Note { x: number; y: number; life: number; vx: number; col: string }
 const NOTE = ['..##', '..#.', '..#.', '###.', '##..']
@@ -835,10 +1042,10 @@ function drawNotes(c: C, notes: Note[]) {
 }
 
 export function stepNotes(notes: Note[], L: Layout, env: Env, dt: number, spawn: boolean) {
-  if (spawn && notes.length < 14) {
-    const s = Math.random() < 0.5 ? L.spkL : L.spkR
+  if (spawn && notes.length < 12) {
+    const g = L.hot.guitar
     const cols = ['#c6ff3d', '#ffe2b8', '#ff8fd0', '#7aa7ff']
-    notes.push({ x: s.x + 3, y: s.y - 6, life: 1.6, vx: (Math.random() - 0.5) * 6, col: cols[Math.floor(Math.random() * cols.length)] })
+    notes.push({ x: g.x + 6, y: g.y + 14, life: 1.6, vx: 2 + Math.random() * 5, col: cols[Math.floor(Math.random() * cols.length)] })
   }
   for (const n of notes) {
     n.y -= dt * 9
@@ -855,7 +1062,7 @@ function drawOutline(c: C, r: Rect, t: number) {
   const phase = Math.floor(t * 10)
   let i = 0
   const dot = (x: number, y: number) => {
-    if ((i + phase) % 4 < 2) px(c, x, y, 1, 1, '#fff0c2')
+    px(c, x, y, 1, 1, (i + phase) % 4 < 2 ? '#fff6dc' : '#3a2418')
     i++
   }
   for (let x = x0; x <= x1; x++) dot(x, y0)
@@ -866,46 +1073,62 @@ function drawOutline(c: C, r: Rect, t: number) {
 
 // ---------- one frame ----------
 
-export function drawFrame(c: C, L: Layout, env: Env, poster: HTMLCanvasElement | null, notes: Note[]) {
+export function drawFrame(c: C, L: Layout, env: Env, art: Art, notes: Note[]) {
   const h = L.hot
   c.globalCompositeOperation = 'source-over'
   c.globalAlpha = 1
+  drawCeiling(c, L)
   drawWallAndFloor(c, L)
   drawFairyLights(c, L, env, false)
-  drawWindowFrame(c, h.window)
-  drawPoster(c, h.poster, poster)
-  drawShelf(c, L, env)
+  drawShelf(c, L)
+  drawWindow(c, L.win, env)
+  drawCurtains(c, L.win, env)
+  drawPoster(c, h.poster, art.poster)
+  drawCalendar(c, h.calendar, env)
+  drawPhoto(c, h.photo, art.photo)
   drawDoor(c, h.door)
   drawArcade(c, h.arcade, env, false)
   drawDesk(c, L)
   drawMonitor(c, h.monitor)
   drawLamp(c, h.lamp, env, false)
   drawRadio(c, h.radio, env, false)
-  drawSpeaker(c, L.spkL, env)
-  drawCabinet(c, L)
-  drawSpeaker(c, L.spkR, env)
-  drawTurntable(c, L.tt, env)
   drawGuitar(c, h.guitar, env)
+  drawPlant(c, h.plant, env)
 
-  // night falls over everything, then the things that give off light
-  px(c, 0, 0, L.W, L.H, `rgba(20,8,10,${darkness(env)})`)
-  drawWindowGlass(c, h.window, env)
-  c.globalCompositeOperation = 'lighter'
+  // night falls over everything but the open part of the window, then the things that give off light
+  const glass = openGlass(L.win, env.curtain)
+  c.fillStyle = `rgba(20,8,10,${darkness(env)})`
+  c.beginPath()
+  c.rect(0, 0, L.W, L.H)
+  if (glass) {
+    const plantTop = L.portrait ? Infinity : h.plant.y
+    const gh = Math.min(glass.h, plantTop - glass.y)
+    if (gh > 0) c.rect(glass.x, glass.y, glass.w, gh)
+  }
+  c.fill('evenodd')
   const sky = skyFor(env.hour)
-  glow(c, h.window.x + h.window.w / 2, h.window.y + h.window.h, 60, sky.kind === 'day' ? '190,220,255' : '110,130,255', sky.kind === 'day' ? 0.16 : 0.07)
+  c.globalCompositeOperation = 'lighter'
+  const wc = L.win
+  const open = ease(env.curtain)
+  glow(c, wc.x + wc.w / 2, wc.y + wc.h, 60, sky.kind === 'day' ? '190,220,255' : '110,130,255', (sky.kind === 'day' ? 0.16 : 0.07) * open)
+  // light through closed curtains in the daytime, and a sliver between them
+  if (sky.kind !== 'night') glow(c, wc.x + wc.w / 2, wc.y + wc.h / 2, 30, '255,210,140', 0.14 * (1 - open))
   c.globalCompositeOperation = 'source-over'
+  if (env.curtain < 0.02) {
+    c.globalAlpha = sky.kind === 'night' ? 0.35 : 0.6
+    px(c, wc.x + wc.w / 2, wc.y + 1, 1, wc.h - 2, sky.kind === 'night' ? '#6a7ab8' : '#fff2cf')
+    c.globalAlpha = 1
+  }
   drawScreen(c, h.monitor, env)
   drawArcade(c, h.arcade, env, true)
   drawJarLiquid(c, L, env)
-  drawEq(c, L, env)
   drawRadio(c, h.radio, env, true)
   px(c, h.door.x, h.door.y + h.door.h - 1, h.door.w, 1, '#ffcf8a')
-  if (env.playing) px(c, L.tt.x + 2, L.tt.y + 5, 1, 1, '#c6ff3d')
   c.globalCompositeOperation = 'lighter'
   drawLamp(c, h.lamp, env, true)
   drawFairyLights(c, L, env, true)
-  if (env.lampOn) glow(c, L.W / 2, L.floorY * 0.45, Math.max(L.W, L.H) * 0.7, '255,170,90', 0.08)
-  drawCandle(c, L, env)
+  if (env.lampOn) glow(c, L.W / 2, L.floorY * 0.5, Math.max(L.W, L.H) * 0.7, '255,170,90', 0.07)
+  if (env.playing) glow(c, h.guitar.x + 9, h.guitar.y + 30, 18, '255,190,120', 0.08 + env.bass * 0.12)
   c.globalCompositeOperation = 'source-over'
   drawNotes(c, notes)
   if (env.hover) {

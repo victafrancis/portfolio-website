@@ -18,9 +18,6 @@ export type HeroData = {
   primaryCta: {
     label: string
   }
-  contact: {
-    email: string
-  }
   links: HeroLink[]
   credlyBadge: {
     width: number
@@ -41,9 +38,6 @@ export const heroData: HeroData = {
   badges: ['AWS Certified', 'Serverless Architecture', 'Applied AI Integrations','Student of Life', 'Magis Philosophy'],
   primaryCta: {
     label: 'View Work'
-  },
-  contact: {
-    email: 'francisvicta45@gmail.com'
   },
   links: [
     {

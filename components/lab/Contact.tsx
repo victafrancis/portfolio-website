@@ -2,16 +2,18 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Check, Copy, Github, Linkedin } from 'lucide-react'
+import { Check, Copy, Github, Linkedin, Mail } from 'lucide-react'
 import { heroData } from '@/lib/data/hero'
+import { revealEmail } from '@/lib/email'
 import { usingNow } from '@/lib/data/tech-stack'
 
 export function Contact() {
   const [copied, setCopied] = useState(false)
+  const [email, setEmail] = useState<string | null>(null)
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(heroData.contact.email)
+      await navigator.clipboard.writeText(revealEmail())
       setCopied(true)
       setTimeout(() => setCopied(false), 1600)
     } catch {
@@ -55,28 +57,52 @@ export function Contact() {
         </motion.h2>
 
         <div className="mt-12 flex flex-wrap items-center gap-3">
-          <a
-            href={`mailto:${heroData.contact.email}`}
-            className="rounded-full bg-signal px-6 py-3.5 font-mono text-sm md:text-base font-medium text-ink hover:bg-paper transition-colors break-all"
-          >
-            {heroData.contact.email}
-          </a>
+          {heroData.links
+            .filter((l) => l.icon === 'linkedin')
+            .map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer me"
+                className="inline-flex items-center gap-2 rounded-full bg-signal px-6 py-3.5 font-mono text-sm md:text-base font-medium text-ink hover:bg-paper transition-colors"
+              >
+                <Linkedin className="h-4 w-4" />
+                message me on LinkedIn
+              </a>
+            ))}
+          {email ? (
+            <a
+              href={`mailto:${email}`}
+              className="rounded-full border border-signal/60 px-5 py-3.5 font-mono text-sm text-signal hover:bg-signal hover:text-ink transition-colors break-all"
+            >
+              {email}
+            </a>
+          ) : (
+            <button
+              onClick={() => setEmail(revealEmail())}
+              className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-3.5 font-mono text-sm text-paper/70 hover:border-paper/40 hover:text-paper transition-colors"
+            >
+              <Mail className="h-4 w-4" />
+              show email
+            </button>
+          )}
           <button
             onClick={copy}
             className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-3.5 font-mono text-sm text-paper/70 hover:border-paper/40 hover:text-paper transition-colors"
             aria-label="Copy email address"
           >
             {copied ? <Check className="h-4 w-4 text-signal" /> : <Copy className="h-4 w-4" />}
-            {copied ? 'copied' : 'copy'}
+            {copied ? 'copied' : 'copy email'}
           </button>
-          {heroData.links.map((l) => {
+          {heroData.links.filter((l) => l.icon !== 'linkedin').map((l) => {
             const Icon = l.icon === 'github' ? Github : Linkedin
             return (
               <a
                 key={l.href}
                 href={l.href}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener noreferrer me"
                 className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-3.5 font-mono text-sm text-paper/70 hover:border-paper/40 hover:text-paper transition-colors"
               >
                 <Icon className="h-4 w-4" />
