@@ -13,13 +13,17 @@ export interface Project {
   category: ProjectCategory
   links?: ProjectLink[]
   span?: number
+  ai?: boolean
+  // older or smaller work: folded into the lab's Archive
+  archived?: boolean
 }
 
 export const projects: Project[] = [
   {
-    title: 'AWS Weekly Automated Sermon Summarizer (CCF Podcast)',
+    title: 'Sermon Radio: Automated Sermon Summarizer',
+    ai: true,
     description:
-      'AWS Lambda workflow that fetches the latest CCF sermon podcast, summarizes the audio with Gemini AI, and emails the recap while DynamoDB prevents re-processing.',
+      'Every week an AWS Lambda workflow fetches the newest CCF sermon, summarizes the audio with Gemini and emails the recap, with DynamoDB making sure nothing is processed twice. At home, the PC turns each sermon into a private podcast episode: Whisper transcribes it on the GPU, Claude writes a fuller summary and Kokoro reads it aloud.',
     tech: ['AWS Lambda', 'EventBridge', 'DynamoDB', 'SES', 'Python', 'Gemini AI'],
     image: '/images/projects/automated-sermon-summarizer.png',
     category: 'Developer',
@@ -33,8 +37,9 @@ export const projects: Project[] = [
   },
   {
     title: 'Sprout: Parenting App',
+    ai: true,
     description:
-      'An AI-powered application that generates personalized weekly development plans for my child. The system transforms unstructured daily feedback logs into strict, structured data with LLMs, uses a Split-Brain architecture separating the Next.js frontend from AWS Lambda AI processing, and applies DynamoDB Single Table Design for profiles, logs, and plans.',
+      'Weekly development plans for my child, written by AI from the short notes we log each day. An LLM turns the messy daily notes into structured data, the AI work runs on AWS Lambda separately from the Next.js app, and profiles, logs and plans share one DynamoDB table.',
     tech: [
       'Next.js',
       'AWS Lambda',
@@ -94,6 +99,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Inflation Effect on Common Goods',
+    archived: true,
     description:
       'End-to-end data pipeline and React app that visualizes how everyday prices have shifted over time.',
     tech: ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Cloudflare'],
@@ -111,6 +117,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Gift Canada Website',
+    archived: true,
     description:
       'Volunteer-built nonprofit website with ongoing maintenance and updates for community outreach.',
     tech: ['HTML', 'CSS', 'JavaScript'],
@@ -126,6 +133,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Job Hunter AI Assistant',
+    ai: true,
     description:
       'Streamlit app that parses job posts with OpenAI, matches skills, and tracks applications with a PostgreSQL backend.',
     tech: ['Python', 'Streamlit', 'OpenAI', 'PostgreSQL'],
@@ -140,6 +148,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Inventory Management System (TPC)',
+    archived: true,
     description:
       'Inventory platform for a plant accessory business with web + mobile access, APIs, and AWS deployment.',
     tech: ['React', 'Node.js', 'Express', 'MySQL', 'AWS'],
@@ -158,6 +167,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Future Dining',
+    archived: true,
     description:
       'Digital menu experience optimized for mobile browsers with favorites and server requests.',
     tech: ['React', 'JavaScript', 'AWS'],
@@ -172,8 +182,9 @@ export const projects: Project[] = [
   },
   {
     title: 'Coronavirus Digital Agent',
+    ai: true,
     description:
-      'Neural network-powered virtual agent trained to answer COVID-19 questions with a live demo and gallery.',
+      'A neural network I trained in 2020 to answer COVID-19 questions, my first machine learning project.',
     tech: ['Python', 'Keras', 'Flask', 'Pandas', 'NumPy'],
     image: '/images/projects/coronavirus-agent.png',
     category: 'Developer',
@@ -194,6 +205,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Inflation Effects Power BI Report',
+    archived: true,
     description:
       'Interactive Power BI dashboards comparing inflation to Bank of Canada targets and alternate pricing views.',
     tech: ['Power BI', 'Excel'],
@@ -208,6 +220,7 @@ export const projects: Project[] = [
   },
   {
     title: 'NBA Player Comparison',
+    archived: true,
     description:
       'Tableau dashboard comparing 2019-2020 NBA player stats with supporting Excel data preparation.',
     tech: ['Tableau', 'Excel'],
@@ -222,6 +235,8 @@ export const projects: Project[] = [
   },
   {
     title: 'College Application Regression + Classification',
+    archived: true,
+    ai: true,
     description:
       'Explored multiple ML models with Python, Scikit-learn, and visualization to predict outcomes.',
     tech: ['Python', 'Scikit-learn', 'Pandas', 'Matplotlib'],
@@ -236,6 +251,7 @@ export const projects: Project[] = [
   },
   {
     title: 'Client Report Dashboard',
+    archived: true,
     description: 'Custom Excel reporting dashboard with streamlined monthly data updates for client reporting.',
     tech: ['Excel'],
     image: '/images/projects/client-report-dashboard.jpg',
@@ -248,10 +264,10 @@ export const projects: Project[] = [
     ]
   },
   {
-    title: 'High-Low Casino Game',
+    title: 'Golden Saucer: High-Low Casino Game',
     description:
-      'Casino-style card game using probability mechanics with a playable web demo.',
-    tech: ['JavaScript', 'HTML', 'CSS', 'Bootstrap'],
+      'Stranded on a casino island with 500 credits: guess higher or lower, count the cards, keep you and your friend fed, and win 100,000 to get home. Redesigned in 2026 with pixel art drawn on my own GPU.',
+    tech: ['JavaScript', 'HTML', 'CSS'],
     image: '/images/projects/high-low-casino.png',
     category: 'Game',
     links: [
@@ -266,20 +282,20 @@ export const projects: Project[] = [
     ]
   },
   {
-    title: 'Memory Sequence Game',
+    title: 'Brain Byte',
     description:
-      'Arcade-style memory game designed to improve short-term recall with a mobile-friendly UI.',
-    tech: ['JavaScript', 'HTML', 'CSS', 'Bootstrap'],
-    image: '/images/projects/remember-my-number.png',
+      'A pixel-art memory game: memorise the number, type it back, and it grows by one digit. Classic and Untimed modes, a Hall of Fame, and sprites drawn on my own GPU. My first game, from 2018 (as Remember My Number), redesigned in 2026.',
+    tech: ['JavaScript', 'HTML', 'CSS'],
+    image: '/images/projects/brain-byte.png',
     category: 'Game',
     links: [
       {
         label: 'GitHub',
-        href: 'https://github.com/victafrancis/remember-my-number-game'
+        href: 'https://github.com/victafrancis/brain-byte'
       },
       {
         label: 'Play Game',
-        href: 'https://victafrancis.github.io/remember-my-number-game/'
+        href: 'https://victafrancis.github.io/brain-byte/'
       }
     ]
   }

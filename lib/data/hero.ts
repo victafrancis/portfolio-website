@@ -32,7 +32,7 @@ export type HeroData = {
 
 export const heroData: HeroData = {
   name: 'Francis Victa',
-  title: 'Full Stack Cloud Developer & AI Solutions Engineer',
+  title: 'Software Developer · AWS Certified · AI Agents & Automation',
   tagline: 'Architecting scalable cloud systems and transforming manual workflows into automated, intelligent solutions.',
   profileImage: {
     src: '/images/profile.png',
