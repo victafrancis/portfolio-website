@@ -27,7 +27,7 @@ const jobs: Job[] = [
     when: '2026 - now',
     points: [
       'Led the database centralization project: migrated the main application from a local single-user SQLite database to a central SQL Server, and moved it online through RD Web with true multi-user support.',
-      'Implemented optimistic concurrency (first writer wins) using last-modified timestamps as version checks, with locks around large operations.',
+      'Added concurrency management so many people can work in the app at the same time.',
       'Made a key business function 196x faster, cutting its run time from about 3 weeks to about 3 hours.'
     ],
     tags: ['C#', '.NET', 'WPF', 'SQL Server', 'SQLite', 'RD Web']

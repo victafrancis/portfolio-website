@@ -16,7 +16,6 @@ export const tracks: Track[] = [
   { id: 'alive', title: 'Alive', artist: 'Never the Strangers', src: '/music/nts-alive.mp3' },
   { id: 'you', title: 'You', artist: 'Never the Strangers', src: '/music/nts-you.mp3' },
   { id: 'davenport', title: 'Davenport', artist: 'Never the Strangers', src: '/music/nts-davenport.mp3' },
-  { id: 'everything', title: 'Everything', artist: 'Never the Strangers', src: '/music/nts-everything.mp3' },
   { id: 'second-midnight', title: 'Second Midnight', artist: 'Never the Strangers', src: '/music/nts-second-midnight.mp3' },
   { id: 'bago', title: 'Bago Mahuli ang Lahat', artist: 'Never the Strangers', src: '/music/nts-bago-mahuli-ang-lahat.mp3' },
   { id: 'on-our-way', title: 'On Our Way (Sun demo)', artist: 'Never the Strangers', src: '/music/nts-on-our-way-demo.mp3' },

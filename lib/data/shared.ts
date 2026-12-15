@@ -54,7 +54,7 @@ export const person = {
     'Software developer with 5+ years building backend systems, APIs and SQL databases, and 7+ years working with data. AWS Certified Developer Associate. Builds AI agents and automation pipelines on AWS and on his own hardware.',
   wins: [
     'Made a key business process at Entegra 196x faster: about 3 weeks down to about 3 hours.',
-    'Led the move of Entegra\'s main app from a local, single-user SQLite database to a central SQL Server, online through RD Web and multi-user, with optimistic concurrency.',
+    'Led the move of Entegra\'s main app from a local, single-user SQLite database to a central SQL Server, online through RD Web and multi-user, with concurrency management.',
     `Built and runs Aggie, an autonomous AI agent that has worked nonstop on his own hardware since ${longMonth(facts.aggie.since)}.`
   ],
   knowsAbout: ['C#', '.NET', 'SQL Server', 'AWS', 'AWS Lambda', 'TypeScript', 'Next.js', 'React', 'Python', 'AI agents', 'LLM automation', 'Docker'],
