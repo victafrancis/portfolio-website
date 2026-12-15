@@ -20,7 +20,7 @@ export const experiences: Experience[] = [
       'Software developer on the company\'s main internal application, built in C#, .NET and WPF.',
     highlights: [
       'Led the database centralization: moved the main application from a local, single-user SQLite database to a central SQL Server. It now runs online through RD Web with true multi-user support, in line with company and industry standards.',
-      'Reworked the app for shared data with optimistic concurrency (first writer wins): every record carries a last-modified timestamp, a save is refused if someone changed the record since it was opened, and large operations run under locks.',
+      'Added concurrency management features so the app works as a multi-user setup, with many people working in it at the same time.',
       'Made a key business function 196x faster: a job that used to take about three weeks now finishes in about three hours.'
     ],
     companyUrl: `https://entegrasolutions.com/`,
