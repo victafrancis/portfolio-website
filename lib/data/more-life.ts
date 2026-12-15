@@ -49,15 +49,11 @@ export const moreLifeCards: MoreLifeCard[] = [
     emoji: '🎵',
     details: 'I still create music with friends and collaborate on projects whenever I can.',
     expandedContent: {
-      description: 'I occasionally create music with other artists and co-founded Living Room Sessions Toronto, inviting friends to perform live sets with strangers.',
+      description: 'I occasionally create music with other artists, and I welcome every chance to jam.',
       links: [
         { label: 'SoundCloud Profile', url: 'https://soundcloud.com/francisvicta' },
         { label: 'Track: Now', url: 'https://soundcloud.com/francisvicta/now' },
-        { label: 'Track: Always There', url: 'https://soundcloud.com/francisvicta/always-there' },
-        {
-          label: 'Living Room Sessions Toronto',
-          url: 'https://www.youtube.com/channel/UCcsbhPz4Esyyffw1_GY0J1w'
-        }
+        { label: 'Track: Always There', url: 'https://soundcloud.com/francisvicta/always-there' }
       ],
       images: []
     }
