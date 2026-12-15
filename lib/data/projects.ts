@@ -116,10 +116,10 @@ export const projects: Project[] = [
     ]
   },
   {
-    title: 'Gift Canada Website',
+    title: 'GIFT Canada Website',
     archived: true,
     description:
-      'Volunteer-built nonprofit website with ongoing maintenance and updates for community outreach.',
+      'Volunteer-built charity website, refreshed in 2026, plus the move of their email newsletter from MailerLite to Sender with full domain authentication.',
     tech: ['HTML', 'CSS', 'JavaScript'],
     image: '/images/projects/gift-canada.png',
     category: 'Developer',

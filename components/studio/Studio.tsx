@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { computeLayout, drawFrame, makePhotoImage, makePosterImage, stepNotes, type Env, type Layout, type Note } from './scene'
-import { tracks, jars, aggie, about, band, door, arcade, photoWall } from '@/lib/data/studio'
+import { tracks, jars, aggie, about, band, door, arcade, photoWall, giving } from '@/lib/data/studio'
 import { heroData } from '@/lib/data/hero'
 import { quoteForDay } from '@/lib/data/quotes'
 import { revealEmail } from '@/lib/email'
 
 const RES = 2
 
-type PanelId = 'window' | 'poster' | 'monitor' | 'guitar' | 'door' | 'arcade' | 'calendar' | 'photo' | `jar:${number}`
+type PanelId = 'window' | 'poster' | 'monitor' | 'guitar' | 'door' | 'arcade' | 'calendar' | 'photo' | 'piggy' | 'banner' | `jar:${number}`
 
 const LABELS: Record<string, string> = {
   window: 'window · the real Toronto sky',
@@ -21,12 +21,15 @@ const LABELS: Record<string, string> = {
   monitor: 'monitor · Aggie is awake',
   lamp: 'lamp · click it',
   radio: 'dad jokes radio',
-  guitar: 'guitar · my old band',
+  guitar: 'guitar · my music',
   door: 'door · the boring version',
   arcade: 'arcade · games I made',
   plant: 'monstera · water it',
   calendar: 'calendar · quote of the day',
-  photo: 'photo · Little Bloom Photography'
+  photo: 'photo · Little Bloom Photography',
+  piggy: 'piggy bank · Bitcoin price',
+  banner: 'banner · giving back',
+  bunny: 'bunny · shh, sleeping'
 }
 
 const JOKES = [
@@ -72,9 +75,10 @@ export function Studio() {
   const photoRef = useRef<HTMLImageElement | null>(null)
   const bloomRef = useRef<HTMLImageElement | null>(null)
   const bloomArtRef = useRef<{ key: string; cv: HTMLCanvasElement } | null>(null)
-  const [curtainOpen, setCurtainOpen] = useState(false)
-  const curtainRef = useRef(false)
+  const [curtainOpen, setCurtainOpen] = useState(true)
+  const curtainRef = useRef(true)
   const waterAtRef = useRef<number | null>(null)
+  const bunnyAtRef = useRef<number | null>(null)
   const notesRef = useRef<Note[]>([])
   const [layout, setLayout] = useState<Layout | null>(null)
 
@@ -153,6 +157,23 @@ export function Studio() {
     [ensureAudio, connectAnalyser]
   )
 
+  // after the first song (Alive) the rest play shuffled: every song once, then a fresh shuffle
+  const queueRef = useRef<number[]>([])
+  const nextShuffled = useCallback(() => {
+    const cur = trackRef.current
+    let q = queueRef.current.filter((i) => i !== cur)
+    if (!q.length) {
+      q = tracks.map((_, i) => i).filter((i) => i !== cur)
+      for (let i = q.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[q[i], q[j]] = [q[j], q[i]]
+      }
+    }
+    const next = q.shift() as number
+    queueRef.current = q
+    return next
+  }, [])
+
   const togglePlay = useCallback(() => {
     const a = ensureAudio()
     if (!a.src || a.paused) void playTrack(trackIdx)
@@ -165,7 +186,7 @@ export function Studio() {
     const onPlay = () => { setPlaying(true); playingRef.current = true }
     const onPause = () => { setPlaying(false); playingRef.current = false }
     const onTime = () => setProgress(a.duration ? a.currentTime / a.duration : 0)
-    const onEnd = () => void playTrack(trackRef.current + 1)
+    const onEnd = () => void playTrack(nextShuffled())
     a.addEventListener('play', onPlay)
     a.addEventListener('pause', onPause)
     a.addEventListener('timeupdate', onTime)
@@ -176,7 +197,7 @@ export function Studio() {
       a.removeEventListener('timeupdate', onTime)
       a.removeEventListener('ended', onEnd)
     }
-  }, [ensureAudio, playTrack])
+  }, [ensureAudio, playTrack, nextShuffled])
 
   // ---- sizing ----
   useLayoutEffect(() => {
@@ -246,7 +267,7 @@ export function Studio() {
     const jarColors = jars.map((j) => j.color)
     let tz = torontoNow()
     let tzAt = 0
-    let curtain = 0
+    let curtain = 1 // open from the start
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -295,6 +316,9 @@ export function Studio() {
       const waterAt = waterAtRef.current
       let waterAge = waterAt === null ? -1 : (now - waterAt) / 1000
       if (waterAge > 6) { waterAtRef.current = null; waterAge = -1 }
+      const bunnyAt = bunnyAtRef.current
+      let bunnyAge = bunnyAt === null ? -1 : (now - bunnyAt) / 1000
+      if (bunnyAge > 5.4) { bunnyAtRef.current = null; bunnyAge = -1 }
 
       const env: Env = {
         t,
@@ -311,6 +335,7 @@ export function Studio() {
         jarColors,
         curtain,
         waterAge,
+        bunnyAge,
         reduced
       }
       noteTimer -= dt
@@ -332,7 +357,9 @@ export function Studio() {
     setHover(id)
   }
 
+  const radioRun = useRef(0)
   const runRadio = useCallback(async () => {
+    const run = ++radioRun.current
     radioRef.current = true
     setJokeShown(0)
     setJoke('…')
@@ -341,7 +368,13 @@ export function Studio() {
       const r = await fetch('https://icanhazdadjoke.com/', { headers: { Accept: 'application/json' } })
       text = (await r.json()).joke
     } catch {}
-    setJoke(text)
+    if (run === radioRun.current) setJoke(text) // not if it was switched off meanwhile
+  }, [])
+
+  const closeRadio = useCallback(() => {
+    radioRun.current++
+    radioRef.current = false
+    setJoke(null)
   }, [])
 
   useEffect(() => {
@@ -370,6 +403,12 @@ export function Studio() {
       curtainRef.current = id === 'curtains'
       setCurtainOpen(curtainRef.current)
       setHov(null) // the button under the pointer is swapped for others, so its hover would stick
+      return
+    }
+    if (id === 'bunny') {
+      setHov(null)
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      if (bunnyAtRef.current === null) bunnyAtRef.current = performance.now()
       return
     }
     if (id === 'plant') {
@@ -431,8 +470,8 @@ export function Studio() {
             .filter((h) =>
               showLabels
                 ? (!h.id.startsWith('jar:') || h.id === 'jar:0') &&
-                  h.id !== 'curtainR' &&
-                  !(layout.portrait && ['poster', 'photo', 'lamp', 'radio', 'curtainL', 'window'].includes(h.id))
+                  h.id !== 'curtainR' && h.id !== 'curtainL' &&
+                  !(layout.portrait && ['poster', 'photo', 'lamp', 'radio', 'window', 'piggy', 'banner'].includes(h.id))
                 : h.id === hover
             )
             .map((h) => (
@@ -458,8 +497,16 @@ export function Studio() {
                 bottom: (layout.H - layout.hot.radio.y) * s + 16
               }}
             >
+              <button
+                type="button"
+                onClick={closeRadio}
+                aria-label="Turn the radio off"
+                className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center font-pixel text-xl leading-none text-paper/80 hover:bg-white/10 hover:text-paper"
+              >
+                ×
+              </button>
               <span className="font-pixel text-[10px] text-[#ffc46b]">dad jokes radio</span>
-              <p className="mt-1">{joke === '…' ? 'tuning…' : joke.slice(0, jokeShown)}</p>
+              <p className="mt-1 pr-6">{joke === '…' ? 'tuning…' : joke.slice(0, jokeShown)}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -507,7 +554,7 @@ export function Studio() {
               <p className="mt-1 text-xs text-paper/70">tap anything that looks interesting.</p>
               <div className="mt-3 flex justify-center gap-2">
                 <button type="button" onClick={togglePlay} className="px-btn px-btn-lime">
-                  ▶ play my old band
+                  ▶ play my music
                 </button>
                 <button type="button" onClick={() => setIntro(false)} className="px-btn">
                   look around
@@ -528,7 +575,7 @@ export function Studio() {
             <p className="max-w-[44vw] truncate font-pixel text-xs text-paper sm:max-w-[220px]">{track.title}</p>
             <p className="max-w-[44vw] truncate font-mono text-[10px] text-paper/55 sm:max-w-[220px]">{track.artist}</p>
           </button>
-          <button type="button" onClick={() => void playTrack(trackIdx + 1)} className="px-btn h-8 px-2" aria-label="Next song">
+          <button type="button" onClick={() => void playTrack(nextShuffled())} className="px-btn h-8 px-2" aria-label="Next song">
             ▶▶
           </button>
         </div>
@@ -623,15 +670,17 @@ function AggieWatch() {
   const [view, setView] = useState<'watch' | 'log' | 'paintings'>('watch')
   const [i, setI] = useState(0)
   const [tick, setTick] = useState(0)
+  const [ready, setReady] = useState('') // which clip (and tap) has finished loading
   const clips = aggie.clips
   const clip = clips[i]
+  const playing = ready === `${i}:${tick}`
 
-  // move on after each 10-second loop; a tap on prev/next restarts the timer
+  // each clip is a 10-second loop: once it has loaded and played through, go on to the next
   useEffect(() => {
-    if (view !== 'watch') return
+    if (view !== 'watch' || !playing) return
     const id = setTimeout(() => setI((v) => (v + 1) % clips.length), CLIP_MS)
     return () => clearTimeout(id)
-  }, [i, tick, view, clips.length])
+  }, [playing, view, clips.length])
 
   // warm the next clip so it starts at once
   useEffect(() => {
@@ -672,8 +721,19 @@ function AggieWatch() {
               height={360}
               className="block aspect-[4/3] w-full"
               style={{ imageRendering: 'pixelated' }}
+              onLoad={() => setReady(`${i}:${tick}`)}
+              onError={() => setReady(`${i}:${tick}`)}
             />
             <span className="absolute left-2 top-2 bg-black/60 px-1.5 py-0.5 font-mono text-[10px] text-signal">● real recording</span>
+            {/* how long until the next clip */}
+            {playing && (
+              <span
+                key={`${i}:${tick}`}
+                aria-hidden
+                className="clip-progress absolute bottom-0 left-0 h-[3px] bg-signal/80"
+                style={{ animationDuration: `${CLIP_MS}ms` }}
+              />
+            )}
           </div>
           <div className="mt-2 flex items-center gap-2">
             <button type="button" onClick={() => go(-1)} className="px-btn h-7 w-8 p-0" aria-label="Previous clip">
@@ -823,6 +883,63 @@ function AggieLog() {
   )
 }
 
+// the piggy bank: today's Bitcoin price, fetched fresh each time it opens
+function BitcoinPanel() {
+  const [btc, setBtc] = useState<{ usd: number; change?: number; at: Date } | null | 'error'>(null)
+  useEffect(() => {
+    let live = true
+    const load = async () => {
+      try {
+        const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true')
+        const d = await r.json()
+        if (!d.bitcoin?.usd) throw new Error('no price')
+        if (live) setBtc({ usd: d.bitcoin.usd, change: d.bitcoin.usd_24h_change, at: new Date() })
+      } catch {
+        try {
+          const r = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot')
+          const d = await r.json()
+          if (live) setBtc({ usd: Number(d.data.amount), at: new Date() })
+        } catch {
+          if (live) setBtc('error')
+        }
+      }
+    }
+    void load()
+    return () => { live = false }
+  }, [])
+  return (
+    <div>
+      <p className="font-mono text-[10px] uppercase tracking-widest text-[#f0b52c]">piggy bank</p>
+      <h2 className="mt-1 pr-8 font-pixel text-2xl">Bitcoin right now</h2>
+      <div className="mt-4 border-2 border-black/60 bg-black/40 p-4 text-center">
+        {btc === null ? (
+          <p className="font-pixel text-lg text-paper/60">counting coins…</p>
+        ) : btc === 'error' ? (
+          <p className="text-sm text-paper/70">The price feed didn&apos;t answer. Try again in a minute.</p>
+        ) : (
+          <>
+            <p className="font-pixel text-4xl text-[#f0b52c]">
+              ${btc.usd.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+              <span className="ml-1 font-mono text-xs text-paper/50">USD</span>
+            </p>
+            {typeof btc.change === 'number' && (
+              <p className={`mt-1 font-mono text-xs ${btc.change >= 0 ? 'text-signal' : 'text-[#ff7a6a]'}`}>
+                {btc.change >= 0 ? '▲' : '▼'} {Math.abs(btc.change).toFixed(2)}% in the last 24 hours
+              </p>
+            )}
+            <p className="mt-2 font-mono text-[10px] text-paper/40">
+              1 BTC · checked at {btc.at.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}
+            </p>
+          </>
+        )}
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-paper/75">
+        A little piggy bank for the coin I find most interesting. I just like checking in on it. Not financial advice.
+      </p>
+    </div>
+  )
+}
+
 function PanelBody({
   id,
   trackIdx,
@@ -931,10 +1048,10 @@ function PanelBody({
         </div>
       )
     case 'guitar': {
-      const groups = (['Never the Strangers', 'Francis Victa'] as const).filter((g) => tracks.some((t) => t.artist === g))
+      const groups = (['Never the Strangers', 'Banana Nation', 'Francis Victa'] as const).filter((g) => tracks.some((t) => t.artist === g))
       return (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-heat">the band</p>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-heat">the guitar · shuffle on</p>
           <h2 className="mt-1 pr-8 font-pixel text-2xl">{band.name}</h2>
           <p className="mt-3 text-sm leading-relaxed text-paper/85">{band.story}</p>
           {groups.map((g) => (
@@ -991,11 +1108,30 @@ function PanelBody({
             <footer className="mt-2 font-mono text-xs text-paper/60">{q.by}</footer>
           </blockquote>
           <p className="mt-4 text-xs leading-relaxed text-paper/50">
-            A new one every day of the year: Stoics, old philosophers, scientists and writers. Come back tomorrow.
+            A new one every day of the year: Stoics, old philosophers, scientists and writers.
           </p>
         </div>
       )
     }
+    case 'piggy':
+      return <BitcoinPanel />
+    case 'banner':
+      return (
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-widest text-[#ff8fa8]">giving back</p>
+          <h2 className="mt-1 pr-8 font-pixel text-2xl">{giving.name}</h2>
+          {giving.lines.map((l) => (
+            <p key={l} className="mt-3 text-sm leading-relaxed text-paper/85">{l}</p>
+          ))}
+          <ul className="mt-3 space-y-1.5 text-sm text-paper/80">
+            {giving.did.map((d) => (
+              <li key={d} className="flex gap-2"><span className="text-[#ff8fa8]">♥</span><span>{d}</span></li>
+            ))}
+          </ul>
+          <Tags items={giving.stack} />
+          <Links items={giving.links} />
+        </div>
+      )
     case 'photo':
       return (
         <div>

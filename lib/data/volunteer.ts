@@ -15,7 +15,7 @@ export const volunteerExperiences: Volunteer[] = [
     role: 'Tech Lead (Non-Profit Organization)',
     organizations: [
       {
-        name: 'Gift Canada',
+        name: 'GIFT Canada',
         url: 'https://www.giftcanada.org/'
       },
       {
@@ -26,7 +26,7 @@ export const volunteerExperiences: Volunteer[] = [
     location: 'Toronto, ON',
     period: '2020–Present',
     description:
-      'As the tech lead, I am in charge of maintaining the websites for the non-profit organization, including the affiliated non-profit Camp Moses, where I also led website modernization to Next.js. I update the websites as needed for new features, manage DNS systems for both domains, and research and suggest new tools to improve processes, such as using MailerLite for mailing list management. I have continued supporting the organization because they have proven to make an impact for kids and families who need it most in more remote parts of the Philippines. As long as they require technical assistance, I will continue to offer support.',
+      'I am the volunteer tech lead for GIFT Canada, a Toronto charity, and its family camp in the Philippines, Camp Moses. I built and maintain both websites (Camp Moses on Next.js), manage the domains and DNS, and run the email newsletter. In 2026 I moved their mailing list from MailerLite to Sender: cleaned and imported the subscriber lists, set up email authentication (SPF, DKIM and DMARC) so newsletters reach inboxes, and connected the Camp Moses sign-up form straight to Sender. I keep helping because they make a real difference for kids and families in remote parts of the Philippines, and as long as they need technical help I will keep offering it.',
     focusAreas: [
       'Technical Leadership',
       'Next.js Modernization',
@@ -35,7 +35,8 @@ export const volunteerExperiences: Volunteer[] = [
       'UI',
       'Content Management',
       'Process Improvement',
-      'MailerLite'
+      'Email migration (MailerLite to Sender)',
+      'Email deliverability (SPF, DKIM, DMARC)'
     ]
   }
 ]

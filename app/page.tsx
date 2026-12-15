@@ -23,8 +23,9 @@ export default function Home() {
           <li>The monitor: {facts.aggie.name}, an autonomous AI agent running 24/7 since {facts.aggie.since}.</li>
           <li>The jars: experiments such as {facts.gpu.name}, {facts.sermons.name}, {facts.longStory.name} and Sprout.</li>
           <li>The arcade: Brain Byte, Golden Saucer and Word Duel, games playable in the browser.</li>
-          <li>The guitar: songs by Never the Strangers, his old band.</li>
+          <li>The guitar: his music, with songs by Never the Strangers and Banana Nation.</li>
           <li>The photo: the Little Bloom Photography website he designed and built.</li>
+          <li>The banner: his volunteer tech work for the charities GIFT Canada and Camp Moses.</li>
         </ul>
         <p>
           <a href="/lab">Full portfolio, experience and skills</a> · <a href="/lab/aggie">Aggie case study</a> ·{' '}
