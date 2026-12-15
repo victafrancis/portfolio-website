@@ -6,7 +6,7 @@ import { facts, longMonth } from './shared'
 export interface Track {
   id: string
   title: string
-  artist: 'Never the Strangers' | 'Francis Victa'
+  artist: 'Never the Strangers' | 'Banana Nation' | 'Francis Victa'
   src: string
   note?: string
 }
@@ -19,8 +19,10 @@ export const tracks: Track[] = [
   { id: 'everything', title: 'Everything', artist: 'Never the Strangers', src: '/music/nts-everything.mp3' },
   { id: 'second-midnight', title: 'Second Midnight', artist: 'Never the Strangers', src: '/music/nts-second-midnight.mp3' },
   { id: 'bago', title: 'Bago Mahuli ang Lahat', artist: 'Never the Strangers', src: '/music/nts-bago-mahuli-ang-lahat.mp3' },
-  { id: 'we-can-try', title: 'We Can Try', artist: 'Never the Strangers', src: '/music/nts-we-can-try.mp3' },
-  { id: 'makakarating', title: 'Makakarating', artist: 'Never the Strangers', src: '/music/nts-makakarating.mp3' },
+  { id: 'on-our-way', title: 'On Our Way (Sun demo)', artist: 'Never the Strangers', src: '/music/nts-on-our-way-demo.mp3' },
+  { id: 'somehow', title: 'Somehow (Acoustic)', artist: 'Never the Strangers', src: '/music/nts-somehow-acoustic.mp3' },
+  { id: 'three-fights', title: 'Three Fights', artist: 'Banana Nation', src: '/music/bn-three-fights.mp3' },
+  { id: 'ikaw', title: 'Ikaw', artist: 'Banana Nation', src: '/music/bn-ikaw.mp3' },
   { id: 'now', title: 'Now (ft. Ace Libre and Pao dela Cruz)', artist: 'Francis Victa', src: '/music/fv-now.mp3' }
 ]
 
@@ -239,14 +241,14 @@ export const about = {
   lines: [
     'Software developer by day, AI tinkerer by night, AWS certified somewhere in between.',
     'I build serverless systems for work and strange little minds for fun: an agent with her own village, a GPU that draws, a pipeline that turns sermons into a podcast.',
-    'Before all that I played guitar in Never the Strangers. The guitar in the corner still plays our songs.'
+    'Before all that I played guitar in Never the Strangers. The guitar in the corner plays some of my music.'
   ]
 }
 
 export const band = {
-  name: 'Never the Strangers',
+  name: 'My music life',
   story:
-    'We formed Never the Strangers in university with my closest friends and lived out the dream: writing, performing and releasing songs together. I left in 2012. I still make music with friends, and co-founded Living Room Sessions Toronto, where friends play live sets for strangers.',
+    'I have played in a few bands. One of them was Never the Strangers, which we formed in university with my closest friends; we lived out the dream: writing, performing and releasing songs together. I left in 2012. Nowadays music is still a big part of my life, and I welcome every chance to jam and make music with others.',
   links: [
     { label: 'YouTube playlist', href: 'https://www.youtube.com/watch?v=5krVutEOtXk&list=PLKRzgIa9LAtDbXBZZTgo7_sfa0cEmMoCl' },
     { label: 'Alive (music video)', href: 'https://www.youtube.com/watch?v=gek7LdfO870' },
@@ -274,6 +276,26 @@ export const photoWall = {
   links: [
     { label: 'Visit the site', href: 'https://www.littlebloomphotography.com/' },
     { label: 'GitHub', href: 'https://github.com/victafrancis/little-bloom-website' }
+  ]
+}
+
+// the felt banner on the wall: the charities I volunteer for
+export const giving = {
+  name: 'GIFT Canada and Camp Moses',
+  lines: [
+    'I like supporting nonprofits that help other people. GIFT Canada is a Toronto charity, and Camp Moses is its family camp and retreat centre in a remote part of the Philippines, serving kids and families who need it most.',
+    "Since 2020 I've been their volunteer tech person. What I've done for them:"
+  ],
+  did: [
+    'Built and look after both websites, the domains and DNS.',
+    'Moved their newsletter from MailerLite to Sender: cleaned and imported the lists, set up SPF, DKIM and DMARC so emails land in inboxes.',
+    'Connected the Camp Moses sign-up form straight to Sender.',
+    'Put together and send the email newsletters.'
+  ],
+  stack: ['Next.js', 'HTML', 'Sender', 'DNS', 'Vercel', 'GitHub Pages'],
+  links: [
+    { label: 'GIFT Canada', href: 'https://www.giftcanada.org/' },
+    { label: 'Camp Moses', href: 'https://www.campmoses.org/' }
   ]
 }
 

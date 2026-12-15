@@ -279,9 +279,10 @@ export default function ResumePage() {
               <h2 className="section-h">Volunteering</h2>
               <div className="mt-4 print:mt-2">
                 <p className="font-semibold leading-snug print:text-sm">Tech Lead, Web Developer</p>
-                <p className="text-sm text-black/60 print:text-xs">Gift Canada and Camp Moses · 2020 - now</p>
+                <p className="text-sm text-black/60 print:text-xs">GIFT Canada and Camp Moses · 2020 - now</p>
                 <p className="mt-1 text-sm leading-snug text-black/70 print:text-xs">
-                  Built and maintain both non-profits&apos; websites, DNS, domains and mailing lists.
+                  Built and maintain both charities&apos; websites, domains and DNS; moved their mailing list from MailerLite to
+                  Sender with SPF, DKIM and DMARC set up.
                 </p>
               </div>
             </section>

@@ -34,6 +34,7 @@ export interface Env {
   jarColors: string[]
   curtain: number // 0 closed, 1 open
   waterAge: number // seconds since the plant was watered, -1 when not
+  bunnyAge: number // seconds since the bunny was woken, -1 when asleep
   reduced: boolean
 }
 
@@ -88,8 +89,8 @@ function deskGroup(x: number, floorY: number, w = 78, monW = 36) {
 }
 
 function landscapeLayout(W: number, H: number, scale: number): Layout {
-  const ceilY = Math.max(14, Math.min(32, Math.round(H * 0.17)))
-  const floorY = Math.min(H - 26, ceilY + WALL_H)
+  const ceilY = Math.max(12, Math.min(28, Math.round(H * 0.12)))
+  const floorY = Math.min(H - 34, ceilY + WALL_H)
   // left to right: door, guitar, window, desk, arcade; spare width goes into the gaps
   const sum = 30 + 18 + WIN_GROUP + 78 + 18
   const gap = Math.max(3, (W - sum) / 6)
@@ -107,10 +108,13 @@ function landscapeLayout(W: number, H: number, scale: number): Layout {
   const calendar = R(poster.x + poster.w + 6, ceilY + 12, 17, 20)
   x += 78 + gap
   const arcade = R(x, floorY - 34, 18, 42)
-  const rug = R(wg.shelf.x - 6, floorY + 11, dg.desk.x + dg.desk.w - wg.shelf.x + 12, 9)
+  const piggy = R(arcade.x + 1, arcade.y - 9, 16, 9)
+  const banner = R(arcade.x + 1, ceilY + 14, 16, 22)
+  const rug = R(guitar.x - 6, floorY + 3, arcade.x + arcade.w - guitar.x + 12, Math.max(10, Math.min(26, H - floorY - 9)))
+  const bunny = R(dg.desk.x + 8, floorY - 5, 23, 14) // curled up at the foot of the desk
   return {
     W, H, scale, ceilY, floorY, portrait: false,
-    hot: { ...wg.hot, poster, monitor: dg.monitor, lamp: dg.lamp, radio: dg.radio, guitar, door, arcade, plant, calendar, photo },
+    hot: { ...wg.hot, poster, monitor: dg.monitor, lamp: dg.lamp, radio: dg.radio, guitar, door, arcade, plant, calendar, photo, piggy, banner, bunny },
     win: wg.win, desk: dg.desk, shelf: wg.shelf, jars: wg.jars, rug
   }
 }
@@ -137,13 +141,16 @@ function portraitLayout(W: number, H: number, scale: number): Layout {
   const dg = deskGroup(door.x + door.w + 3, floorY, deskW, 30)
   const plant = R(Math.min(dg.desk.x + dg.desk.w - 4, W - 34), floorY + 8 - 42, 34, 42)
   // the guitar and the arcade stand on a rug out on the floor, well clear of the music bar
-  const front = Math.min(baseY - 10, floorY + 8 + 66)
+  const front = Math.min(baseY - 6, floorY + 8 + 58)
   const guitar = R(16, front - 48, 18, 48)
   const arcade = R(W - 34, front - 42, 18, 42)
-  const rug = R(guitar.x - 8, front - 9, arcade.x + arcade.w - guitar.x + 16, 16)
+  const rug = R(3, front - 30, W - 6, 38) // a wide rug under the guitar and the arcade
+  const piggy = R(arcade.x + 1, arcade.y - 9, 16, 9)
+  const banner = R(W - 23, ceilY + 60, 16, 17)
+  const bunny = R(dg.desk.x + 6, floorY - 5, 23, 14) // curled up at the foot of the desk
   return {
     W, H, scale, ceilY, floorY, portrait: true,
-    hot: { ...wg.hot, poster, monitor: dg.monitor, lamp: dg.lamp, radio: dg.radio, guitar, door, arcade, plant, calendar, photo },
+    hot: { ...wg.hot, poster, monitor: dg.monitor, lamp: dg.lamp, radio: dg.radio, guitar, door, arcade, plant, calendar, photo, piggy, banner, bunny },
     win: wg.win, desk: dg.desk, shelf: wg.shelf, jars: wg.jars, rug
   }
 }
@@ -322,24 +329,33 @@ function drawWallAndFloor(c: C, L: Layout) {
     const off = Math.floor(hash(row * 7 + 3) * 40)
     for (let x = off; x < W; x += 40) px(c, x, y, 1, 5, '#7a4c31')
   }
-  // a round rug
+  // a soft braided rug: rounded, a few warm bands, a cream stitch, nothing busy
   const r = L.rug
-  px(c, r.x + 3, r.y, r.w - 6, r.h, '#b8503c')
-  px(c, r.x + 1, r.y + 1, r.w - 2, r.h - 2, '#b8503c')
-  px(c, r.x, r.y + 2, r.w, r.h - 4, '#b8503c')
-  px(c, r.x + 3, r.y + 2, r.w - 6, 1, '#f0c27a')
-  px(c, r.x + 3, r.y + r.h - 3, r.w - 6, 1, '#f0c27a')
-  for (let x = r.x + 5; x < r.x + r.w - 5; x += 4) px(c, x, r.y + Math.floor(r.h / 2), 2, 1, '#f7e3b8')
-  if (r.h >= 14) {
-    for (let x = r.x + 7; x < r.x + r.w - 7; x += 8) {
-      px(c, x, r.y + 5, 2, 1, '#7a2e22')
-      px(c, x + 4, r.y + r.h - 6, 2, 1, '#7a2e22')
+  const band = (i: number, col: string) => {
+    const x = r.x + i, y = r.y + i, w = r.w - 2 * i, h = r.h - 2 * i
+    if (w <= 4 || h <= 2) return
+    const k = Math.min(3, Math.floor(h / 2) - 1)
+    for (let j = 0; j < k; j++) {
+      const inset = k - j
+      px(c, x + inset, y + j, w - 2 * inset, 1, col)
+      px(c, x + inset, y + h - 1 - j, w - 2 * inset, 1, col)
     }
-    for (let x = r.x + 2; x < r.x + r.w - 2; x += 2) {
-      px(c, x, r.y - 1, 1, 1, '#f0dcb0')
-      px(c, x, r.y + r.h, 1, 1, '#f0dcb0')
-    }
+    px(c, x, y + k, w, h - 2 * k, col)
   }
+  band(0, '#9a4a3a')
+  band(1, '#d08a5c')
+  band(3, '#b8604a')
+  band(4, '#e9c48e')
+  band(5, '#c9765a')
+  // the braid: little stitches along the outer band
+  for (let x = r.x + 5; x < r.x + r.w - 5; x += 3) {
+    px(c, x, r.y + 2, 1, 1, '#e7a877')
+    px(c, x + 1, r.y + r.h - 3, 1, 1, '#e7a877')
+  }
+  // a faint soft sheen in the middle
+  c.globalAlpha = 0.18
+  band(Math.floor(r.h / 2) - 2, '#ffe2b8')
+  c.globalAlpha = 1
   // doormat
   const d = L.hot.door
   px(c, d.x + 2, L.floorY + 2, d.w - 4, 3, '#7a6a4a')
@@ -939,28 +955,26 @@ function leaf(c: C, cx: number, cy: number, rx: number, ry: number, tilt: number
   }
 }
 
+// a classic watering can: handle over the top, long spout, sprinkler head
 const CAN = {
-  level: [
-    '...hhhh....',
-    '..h....h...',
-    '.bbbbbbbb.s',
-    '.bllbbbbbss',
-    '.bbbbbbbss.',
-    '.bbbbbbbb..',
-    '..bbbbbb...'
+  rows: [
+    '...ooooooo...........',
+    '..obbbbbbbo..........',
+    '.obooooooobo.....ooo.',
+    '.obo.....obo....oyyyo',
+    '.ooooooooooo...oyhyyo',
+    '.obbbbbbbbbo...oyyyho',
+    '.obbbbbbbbbo..obyhyyo',
+    '.odddddddddo.obbooyo.',
+    '.obbbbbbbbboobbbo.oo.',
+    'obllbbbbbbbbbbbo.....',
+    'obllbbbbbbbbbbo......',
+    'obllbbbbbbbbbo.......',
+    'obllbbbbbbbbbo.......',
+    'obbbbbbbbbbbbo.......',
+    '.ooooooooooooo.......'
   ],
-  tilt: [
-    '..hhh......',
-    '.h...hb....',
-    '.h.bbbbb...',
-    '..bllbbbb..',
-    '..bbbbbbbb.',
-    '...bbbbbbs.',
-    '....bbbbss.',
-    '.....bb..s.',
-    '..........s'
-  ],
-  pal: { h: '#3d5e74', b: '#6fb2d6', l: '#c9ecff', s: '#4f8fb4' }
+  pal: { o: '#24384a', b: '#5aa6d6', d: '#3f80ad', l: '#c9ecff', y: '#9ccbe6', h: '#2f6f99' }
 }
 const HEART = ['.#.#.', '#####', '#####', '.###.', '..#..']
 
@@ -1000,18 +1014,20 @@ function drawPlant(c: C, p: Rect, env: Env) {
   const outA = a > 2.6 ? Math.max(0, 1 - (a - 2.6) / 0.4) : 1
   const alpha = Math.min(inA, outA)
   if (alpha > 0) {
-    const tipped = a > 0.45 && a < 2.5
-    const cxCan = p.x - 6 + Math.round((1 - inA) * -6)
-    const cyCan = p.y - 13
+    const pouring = a > 0.45 && a < 2.5
+    const bob = pouring && !env.reduced ? Math.round(Math.sin(a * 9) * 0.6) : 0
+    const cxCan = p.x - 2 + Math.round((1 - inA) * -8)
+    const cyCan = p.y - 19 + bob
     c.globalAlpha = alpha
-    sprite(c, cxCan, cyCan, tipped ? CAN.tilt : CAN.level, CAN.pal)
+    sprite(c, cxCan, cyCan, CAN.rows, CAN.pal)
     c.globalAlpha = 1
-    if (tipped) {
-      const sx = cxCan + 10, sy = cyCan + 9
-      for (let k = 0; k < 5; k++) {
-        const ph = (a * 2.4 + k / 5) % 1
-        c.globalAlpha = 0.9 - ph * 0.4
-        px(c, sx + Math.round(ph * 3), sy + Math.round(ph * 14), 1, 2, '#8fd8ff')
+    if (pouring) {
+      // drops sprinkle out of the head and fall onto the leaves
+      for (let k = 0; k < 9; k++) {
+        const ph = (a * 2.2 + k / 9) % 1
+        const spread = (k % 3) - 1
+        c.globalAlpha = 0.95 - ph * 0.45
+        px(c, cxCan + 20 + Math.round(ph * (2 + spread * 2)), cyCan + 6 + Math.round(ph * ph * 18 + ph * 4), 1, 2, '#8fd8ff')
       }
       c.globalAlpha = 1
     }
@@ -1024,6 +1040,165 @@ function drawPlant(c: C, p: Rect, env: Env) {
     sprite(c, cx + ox - 2 + Math.round(Math.sin(age * 5 + ox) * 1), p.y - 2 - Math.round(age * 11), HEART, { '#': '#ff6b8a' })
     c.globalAlpha = 1
   }
+}
+
+
+// ---------- the bunny, the piggy bank and the banner ----------
+
+const BUN = { o: '#6e5a55', w: '#fbf7f0', s: '#e6dacb', p: '#f5a3b7', k: '#3a2a2a', c: '#ffb3c4', n: '#f07f9a', e: '#ffffff' }
+const ZZ = ['####', '..#.', '.#..', '####']
+// asleep: a round loaf, one ear laid back, eye shut, pink cheeks
+const BUN_SLEEP = [
+  '........oooo...........',
+  '.....ooowwwwooo........',
+  '....owppppppppwoo......',
+  '....owwwwwwwwwwwwooo...',
+  '...oooooooooooowwwwwo..',
+  '..owwwwwwwwwwwwwwwwwwo.',
+  '.owwwwwwwwwwwwwkkkwwwwo',
+  'owwwwwwwwwwwwwwwwwwwwwo',
+  'owwwwwwwwwwwwwwwwwccwwn',
+  'owwwwwwwwwwwwwwwwwwwwwo',
+  '.owwwwwwwwwwwwwwwwwwwo.',
+  '..owwwwwwwwwwwwowwwwo..',
+  '...ossssssssssoswwso...',
+  '....oooooooooooooooo...'
+]
+// awake: sitting up, ears high
+const BUN_SIT = [
+  '.......oo.oo....',
+  '......owpowpo...',
+  '......owpowpo...',
+  '......owpowpo...',
+  '......owpowpo...',
+  '......owwowwo...',
+  '.....oowwwwwoo..',
+  '....owwwwwwwwwo.',
+  '....owwwwwwkkwo.',
+  '....owwwwwwkewwo',
+  '....owwwwwwccwno',
+  '..oooowwwwwwwwo.',
+  '.owwwwwwwwwwwo..',
+  'owwwwwwwwwwwwwo.',
+  'owwwwwwwwwwwwwo.',
+  '.owwwwwwwwwwwwwo',
+  '.owwwwwwwwwwwwwo',
+  '..owwwwwwwwwwwo.',
+  '...osssssowwso..',
+  '....ooooooooo...'
+]
+// mid-hop: stretched out, ears swept back
+const BUN_HOP = [
+  '..........oo.oo...',
+  '.........owpowpo..',
+  '........owpowpo...',
+  '.......owpowpo....',
+  '.......owwowwoo...',
+  '......oowwwwwwwo..',
+  '.....owwwwwwwwwwo.',
+  '..oooowwwwwwwkkwo.',
+  '.owwwwwwwwwwwkewwo',
+  'owwwwwwwwwwwwwccno',
+  'owwwwwwwwwwwwwwwo.',
+  '.owwwwwwwwwwwwwo..',
+  '..owwwossowwwso...',
+  '..oo...oo..oo.....'
+]
+const flip = (rows: string[]) => rows.map((r) => r.split('').reverse().join(''))
+const BUN_SIT_L = flip(BUN_SIT)
+const BUN_HOP_L = flip(BUN_HOP)
+
+// a white bunny asleep by the desk; tapped, it wakes, hops out and back, and dozes off again
+function drawBunny(c: C, home: Rect, env: Env) {
+  const a = env.bunnyAge
+  const floor = home.y + home.h
+  c.globalAlpha = 0.25
+  if (a < 0 || a >= 5.2) {
+    ell(c, home.x + 11, floor - 1, 11, 1, '#000')
+    c.globalAlpha = 1
+    // a slow breath: the back rises by a pixel now and then
+    const breath = !env.reduced && Math.sin(env.t * 1.6) > 0.3 ? 1 : 0
+    sprite(c, home.x, floor - BUN_SLEEP.length - breath, BUN_SLEEP.slice(0, 5), BUN)
+    sprite(c, home.x, floor - BUN_SLEEP.length + 5, BUN_SLEEP.slice(5), BUN)
+    if (breath) sprite(c, home.x, floor - BUN_SLEEP.length + 4, [BUN_SLEEP[5]], BUN)
+    if (!env.reduced) {
+      for (let k = 0; k < 2; k++) {
+        const ph = (env.t / 2.4 + k * 0.5) % 1
+        c.globalAlpha = 1 - ph
+        sprite(c, home.x + 18 + Math.round(ph * 5), floor - 18 - Math.round(ph * 10), ZZ, { '#': '#c9d6ff' })
+      }
+      c.globalAlpha = 1
+    }
+    return
+  }
+  let dx = 0, lift = 0, dir = 1, air = false
+  if (a >= 0.4 && a < 4.4) {
+    const i = Math.floor((a - 0.4) / 0.5)
+    const f = ((a - 0.4) % 0.5) / 0.5
+    dir = i < 4 ? 1 : -1
+    dx = i < 4 ? (i + f) * 5 : (8 - i - f) * 5
+    air = f < 0.8
+    lift = air ? Math.sin((Math.PI * f) / 0.8) * 6 : 0
+  }
+  const x = home.x + 4 + Math.round(dx)
+  ell(c, x + 8, floor - 1, air ? 5 : 8, 1, '#000')
+  c.globalAlpha = 1
+  if (air) {
+    sprite(c, x, floor - BUN_HOP.length - Math.round(lift), dir > 0 ? BUN_HOP : BUN_HOP_L, BUN)
+  } else {
+    sprite(c, x, floor - BUN_SIT.length, dir > 0 ? BUN_SIT : BUN_SIT_L, BUN)
+  }
+  // a little "!" as it wakes
+  if (a < 0.4) sprite(c, x + 16, floor - 26, ['#', '#', '#', '.', '#'], { '#': '#ffe08a' })
+}
+
+// a pink piggy bank on the arcade, with a gold bitcoin beside it
+function drawPiggy(c: C, r: Rect, env: Env, emissive: boolean) {
+  const b = r.y + r.h
+  if (emissive) {
+    if (Math.sin(env.t * 1.3) > 0.85) px(c, r.x + 11, b - 7, 1, 1, '#fffbe0')
+    return
+  }
+  const cx = r.x + 6
+  ell(c, cx, b - 4, 6, 4, '#9c4a62')
+  ell(c, cx, b - 4, 5, 3, '#f4a6b8')
+  px(c, cx - 3, b - 7, 4, 1, '#f9c6d2')
+  px(c, cx - 7, b - 6, 2, 3, '#9c4a62')
+  px(c, cx - 7, b - 5, 1, 1, '#f9c6d2')
+  px(c, cx - 3, b - 9, 2, 2, '#9c4a62')
+  px(c, cx - 4, b - 5, 1, 1, '#3a2a2a')
+  px(c, cx - 1, b - 8, 3, 1, '#5a2030')
+  px(c, cx - 3, b - 1, 2, 1, '#9c4a62')
+  px(c, cx + 2, b - 1, 2, 1, '#9c4a62')
+  px(c, cx + 6, b - 5, 1, 1, '#9c4a62')
+  // the coin, standing on its edge
+  const kx = r.x + r.w - 4, ky = b - 4
+  disc(c, kx, ky, 4, '#8a5a10')
+  disc(c, kx, ky, 3, '#f0b52c')
+  px(c, kx - 2, ky - 3, 1, 2, '#ffe08a')
+  text3x5(c, kx - 1, ky - 2, 'B', '#8a5a10')
+  px(c, kx - 1, ky - 3, 1, 1, '#8a5a10')
+  px(c, kx - 1, ky + 3, 1, 1, '#8a5a10')
+}
+
+// a felt banner with a heart: the charities I help
+function drawBanner(c: C, r: Rect) {
+  const { x, y, w, h } = r
+  px(c, x - 1, y, w + 2, 1, '#6a4a2a')
+  px(c, x - 2, y - 1, 2, 2, '#d9b25a')
+  px(c, x + w, y - 1, 2, 2, '#d9b25a')
+  line(c, x + 2, y, x + Math.floor(w / 2), y - 4, '#3a2a22')
+  line(c, x + w - 3, y, x + Math.floor(w / 2), y - 4, '#3a2a22')
+  const notch = 4
+  for (let k = 0; k < h; k++) {
+    const left = k >= h - notch ? Math.round(((k - (h - notch)) / notch) * (w / 2)) : 0
+    px(c, x, y + 1 + k, Math.max(0, w / 2 - left), 1, '#2f7a6a')
+    px(c, x + w / 2 + left, y + 1 + k, Math.max(0, w / 2 - left), 1, '#2f7a6a')
+  }
+  px(c, x + 1, y + 2, w - 2, 1, '#4c9c88')
+  px(c, x + 1, y + h - notch - 1, w - 2, 1, '#f0d29a')
+  sprite(c, x + Math.round(w / 2) - 4, y + 6, ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], { '#': '#ff6b8a' })
+  px(c, x + Math.round(w / 2) - 3, y + 7, 1, 1, '#ffd0dc')
 }
 
 // ---------- notes floating out of the guitar ----------
@@ -1086,6 +1261,7 @@ export function drawFrame(c: C, L: Layout, env: Env, art: Art, notes: Note[]) {
   drawPoster(c, h.poster, art.poster)
   drawCalendar(c, h.calendar, env)
   drawPhoto(c, h.photo, art.photo)
+  drawBanner(c, h.banner)
   drawDoor(c, h.door)
   drawArcade(c, h.arcade, env, false)
   drawDesk(c, L)
@@ -1094,6 +1270,8 @@ export function drawFrame(c: C, L: Layout, env: Env, art: Art, notes: Note[]) {
   drawRadio(c, h.radio, env, false)
   drawGuitar(c, h.guitar, env)
   drawPlant(c, h.plant, env)
+  drawPiggy(c, h.piggy, env, false)
+  drawBunny(c, h.bunny, env)
 
   // night falls over everything but the open part of the window, then the things that give off light
   const glass = openGlass(L.win, env.curtain)
@@ -1121,6 +1299,7 @@ export function drawFrame(c: C, L: Layout, env: Env, art: Art, notes: Note[]) {
   }
   drawScreen(c, h.monitor, env)
   drawArcade(c, h.arcade, env, true)
+  drawPiggy(c, h.piggy, env, true)
   drawJarLiquid(c, L, env)
   drawRadio(c, h.radio, env, true)
   px(c, h.door.x, h.door.y + h.door.h - 1, h.door.w, 1, '#ffcf8a')
