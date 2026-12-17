@@ -72,13 +72,13 @@ export const liveExperiments: LiveExperiment[] = [
     status: 'IN DEV',
     since: facts.longStory.since,
     blurb:
-      'A free-roaming text adventure. The AI narrates; the app tracks gold, belongings and relationships so the story stays honest. Players bring any OpenRouter model, and scenes can be illustrated on my GPU or with image models like Nano Banana.',
+      'A free-roaming text adventure. The AI narrates; the app tracks gold, belongings and relationships so the story stays honest. Players bring any OpenRouter model, and scenes can be illustrated with various image models, like Nano Banana.',
     stack: facts.longStory.stack,
     log: [
       'player> look around',
       'narrator: streaming the next scene',
       'world: belongings += "brass key"',
-      'image: scene sent to the basement GPU',
+      'image: scene sent to the image model',
       'save: adventure checkpoint'
     ]
   },
