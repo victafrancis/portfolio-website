@@ -55,7 +55,7 @@ export const jars: Jar[] = [
     status: 'in the oven',
     color: '#b38cff',
     story:
-      "A free-roaming text adventure where an AI narrates and the app keeps the world honest: it tracks your gold, belongings, relationships and who remembers what, so the story can't quietly cheat. Players bring their own OpenRouter key and pick any model, even free ones. Scenes can be illustrated for free on my basement GPU, or with powerful image models on OpenRouter like Nano Banana.",
+      "A free-roaming text adventure where an AI narrates and the app keeps the world honest: it tracks your gold, belongings, relationships and who remembers what, so the story can't quietly cheat. Players bring their own OpenRouter key and pick any model, even free ones. Scenes can be illustrated with various image models, like Nano Banana.",
     stack: facts.longStory.stack,
   },
   {
@@ -239,8 +239,8 @@ export const about = {
   hello: 'Hi, I\'m Francis.',
   lines: [
     'Software developer by day, AI tinkerer by night, AWS certified somewhere in between.',
-    'I build serverless systems for work and strange little minds for fun: an agent with her own village, a GPU that draws, a pipeline that turns sermons into a podcast.',
-    'Before all that I played guitar in Never the Strangers. The guitar in the corner plays some of my music.'
+    'At work I help build and improve our software, especially as the company moves to the cloud. I managed the project that moved our app to one central database. Before that I built serverless microservices on AWS.',
+    'I love exploring AI tools that make my work faster and better, like building my own skills and agents for daily use. For fun I build stranger things: an agent with her own village, and a pipeline that turns sermons into a podcast.'
   ]
 }
 
