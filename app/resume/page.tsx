@@ -14,7 +14,7 @@ export const metadata = {
 const wins: { when: string; where: string; before?: string; bold?: string; after: string }[] = [
   { when: '2026', where: 'Entegra', before: 'Made a key business process ', bold: '196x faster', after: ': about 3 weeks down to about 3 hours.' },
   { when: '2026', where: 'Entegra', after: 'Led the move of our main app from a local, single-user database to a central SQL Server, online and multi-user.' },
-  { when: '2026', where: 'personal', after: 'Built and run Aggie, an AI agent that has worked nonstop on my own hardware since October.' }
+  { when: '2026', where: 'personal', after: 'Built and run The AI Resident, an AI agent that has lived nonstop on my own hardware since October.' }
 ]
 
 type Job = { role: string; org: string; where: string; when: string; points: string[]; tags?: string[] }
@@ -89,7 +89,7 @@ const jobs: Job[] = [
 
 const projects = [
   {
-    name: 'Aggie, autonomous AI agent',
+    name: 'The AI Resident, a 24/7 AI agent experiment',
     when: 'Oct 2026 - now',
     text: 'A 24/7 agent in Python and Docker with memory recalled by meaning (local embeddings), a sealed network with an egress proxy, self-healing health checks, and scheduled Claude Code sessions that ship tested fixes with automatic rollback.',
     href: '/lab/aggie'

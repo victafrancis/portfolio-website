@@ -18,7 +18,7 @@ const LABELS: Record<string, string> = {
   curtainL: 'curtains · close them',
   curtainR: 'curtains · close them',
   poster: 'poster · who lives here',
-  monitor: 'monitor · Aggie is awake',
+  monitor: 'monitor · my AI resident',
   lamp: 'lamp · click it',
   radio: 'dad jokes radio',
   guitar: 'guitar · my music',

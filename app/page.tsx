@@ -20,7 +20,7 @@ export default function Home() {
         </ul>
         <h3>What is in the studio</h3>
         <ul>
-          <li>The monitor: {facts.aggie.name}, an autonomous AI agent running 24/7 since {facts.aggie.since}.</li>
+          <li>The monitor: {facts.aggie.name}, an AI experiment where an agent named Aggie has lived 24/7 since {facts.aggie.since}.</li>
           <li>The jars: experiments such as {facts.gpu.name}, {facts.sermons.name}, {facts.longStory.name} and Sprout.</li>
           <li>The arcade: Brain Byte, Golden Saucer and Word Duel, games playable in the browser.</li>
           <li>The guitar: his music, with songs by Never the Strangers and Banana Nation.</li>
@@ -28,7 +28,7 @@ export default function Home() {
           <li>The banner: his volunteer tech work for the charities GIFT Canada and Camp Moses.</li>
         </ul>
         <p>
-          <a href="/lab">Full portfolio, experience and skills</a> · <a href="/lab/aggie">Aggie case study</a> ·{' '}
+          <a href="/lab">Full portfolio, experience and skills</a> · <a href="/lab/aggie">AI Resident case study</a> ·{' '}
           <a href="/resume">Résumé</a> · <a href={person.sameAs[0]} rel="me">LinkedIn</a> ·{' '}
           <a href={person.sameAs[1]} rel="me">GitHub</a>
         </p>
