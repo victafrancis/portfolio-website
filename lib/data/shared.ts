@@ -10,7 +10,7 @@ export interface ProjectFacts {
 
 export const facts = {
   aggie: {
-    name: 'Aggie',
+    name: 'The AI Resident',
     since: 'Oct 2026',
     stack: ['Claude', 'Python', 'Docker', 'Ollama embeddings', 'SQLite', 'Telegram']
   },
@@ -55,7 +55,7 @@ export const person = {
   wins: [
     'Made a key business process at Entegra 196x faster: about 3 weeks down to about 3 hours.',
     'Led the move of Entegra\'s main app from a local, single-user SQLite database to a central SQL Server, online through RD Web and multi-user, with concurrency management.',
-    `Built and runs Aggie, an autonomous AI agent that has worked nonstop on his own hardware since ${longMonth(facts.aggie.since)}.`
+    `Built and runs The AI Resident, an experiment where an AI agent named Aggie has lived 24/7 on his own hardware since ${longMonth(facts.aggie.since)}.`
   ],
   knowsAbout: ['C#', '.NET', 'SQL Server', 'AWS', 'AWS Lambda', 'TypeScript', 'Next.js', 'React', 'Python', 'AI agents', 'LLM automation', 'Docker'],
   education: ['George Brown College', 'Ateneo de Manila University'],

@@ -2,9 +2,9 @@ import Link from 'next/link'
 import { facts, longMonth } from '@/lib/data/shared'
 
 export const metadata = {
-  title: 'Aggie: an AI agent that lives on her own | Francis Victa',
+  title: 'The AI Resident: an AI that lives on her own | Francis Victa',
   description:
-    'Case study: how Aggie, a 24/7 autonomous AI agent with her own pixel room and village, is built, the design decisions behind her, and what broke along the way.',
+    'Case study: The AI Resident, an experiment where Aggie, a 24/7 AI agent with her own pixel room and village, lives on her own. How she is built, the design decisions behind her, and what broke along the way.',
   alternates: { canonical: '/lab/aggie' }
 }
 
@@ -81,10 +81,10 @@ export default function AggieCaseStudy() {
 
         <p className="mt-10 font-mono text-xs uppercase tracking-widest text-signal">case study · running since {longMonth(facts.aggie.since)}</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-6xl">
-          Aggie: an AI agent that <span className="font-serif italic font-normal text-signal">lives</span> on her own
+          The AI Resident: an AI that <span className="font-serif italic font-normal text-signal">lives</span> on her own
         </h1>
         <p className="mt-6 max-w-2xl text-base leading-relaxed text-paper/75 md:text-lg">
-          Aggie is an autonomous agent that runs around the clock on a PC in my basement. In her own world she is a pixel
+          An experiment: what happens when an AI gets a life of its own? Aggie is an AI agent that runs around the clock on a PC in my basement. In her own world she is a pixel
           bunny with a room she decorates, free time she spends however she likes, a memory of everything she has done,
           and a village of AI neighbours who elected her mayor. She chats with my family, watches deals, paints, reads,
           and keeps a diary of who she is becoming.

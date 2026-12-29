@@ -49,11 +49,11 @@ export const liveExperiments: LiveExperiment[] = [
   {
     id: 'aggie',
     name: facts.aggie.name,
-    kind: 'Autonomous agent',
+    kind: 'AI experiment',
     status: 'RUNNING',
     since: facts.aggie.since,
     blurb:
-      'An AI agent running 24/7 in Docker on my basement PC. In her own world she is a pixel bunny with a room she decorates, free time she spends however she likes, a memory she recalls by meaning, and a village of AI neighbours who elected her mayor.',
+      'An experiment in giving an AI a life of its own. Aggie runs 24/7 in Docker on my basement PC. In her world she is a pixel bunny with a room she decorates, free time she spends however she likes, a memory she recalls by meaning, and a village of AI neighbours who elected her mayor.',
     stack: facts.aggie.stack,
     log: [
       'free_time: painting a snowy lakeshore lantern',
@@ -68,11 +68,11 @@ export const liveExperiments: LiveExperiment[] = [
   {
     id: 'long-story',
     name: facts.longStory.name,
-    kind: 'AI text adventure',
+    kind: 'Infinite story creator',
     status: 'IN DEV',
     since: facts.longStory.since,
     blurb:
-      'A free-roaming text adventure. The AI narrates; the app tracks gold, belongings and relationships so the story stays honest. Players bring any OpenRouter model, and scenes can be illustrated with various image models, like Nano Banana.',
+      'An infinite story creator: AI writes an adventure that never has to end. The AI narrates; the app tracks gold, belongings and relationships so the story stays honest. Players bring any OpenRouter model, and scenes can be illustrated with various image models, like Nano Banana.',
     stack: facts.longStory.stack,
     log: [
       'player> look around',

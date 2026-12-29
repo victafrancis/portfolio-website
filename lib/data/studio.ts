@@ -51,11 +51,11 @@ export const jars: Jar[] = [
   {
     id: 'long-story',
     name: facts.longStory.name,
-    kind: 'AI text adventure, not public yet',
+    kind: 'infinite story creator, not public yet',
     status: 'in the oven',
     color: '#b38cff',
     story:
-      "A free-roaming text adventure where an AI narrates and the app keeps the world honest: it tracks your gold, belongings, relationships and who remembers what, so the story can't quietly cheat. Players bring their own OpenRouter key and pick any model, even free ones. Scenes can be illustrated with various image models, like Nano Banana.",
+      "An infinite story creator: AI writes an adventure that never has to end, and the app keeps the world honest: it tracks your gold, belongings, relationships and who remembers what, so the story can't quietly cheat. Players bring their own OpenRouter key and pick any model, even free ones. Scenes can be illustrated with various image models, like Nano Banana.",
     stack: facts.longStory.stack,
   },
   {
@@ -108,10 +108,10 @@ export const jars: Jar[] = [
 ]
 
 export const aggie = {
-  name: 'Aggie',
-  kind: 'autonomous agent, awake 24/7',
+  name: facts.aggie.name,
+  kind: 'an AI experiment, awake 24/7',
   story:
-    `Aggie is an AI agent that has been running 24/7 on a PC in my basement since ${longMonth(facts.aggie.since)}. In her own world she took the form of a pixel bunny: she has a room she decorates, free time she spends however she likes, a memory of everything she has done, and a village of AI neighbours who elected her mayor.`,
+    `An experiment: what happens when an AI gets a life of its own? Meet Aggie. She has lived 24/7 on a PC in my basement since ${longMonth(facts.aggie.since)}, and in her world she is a pixel bunny: she has a room she decorates, free time she spends however she likes, a memory of everything she has done, and a village of AI neighbours who elected her mayor.`,
   watchNote: 'Below are real 10-second recordings from her world, captured as they happened.',
   how: 'She lives in Docker on the basement PC. Her mind is Claude; she remembers by meaning with local embeddings, keeps a diary of who she is becoming, and the family chats with her on Telegram. Anything that acts in the real world needs my OK. I mostly take notes.',
   stack: facts.aggie.stack,
